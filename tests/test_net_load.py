@@ -93,6 +93,7 @@ class StoreTests(unittest.TestCase):
                 self.assertIn("differs", fallback.reason)
                 fallback.set_demand([("R1", T, 10)])
                 fallback.apply("one", 0, [Change("R1", T, "unknown", None, P(None))])
+                fallback.conn.execute("UPDATE renewable_stats SET observed=1, total=9")
                 self.assertEqual(fallback.read(state_values=True), [("R1", T, None, 0, None, 10, 1)])
                 self.assertEqual(fallback.read(state_values=True), fallback.read(reference=True, state_values=True))
 

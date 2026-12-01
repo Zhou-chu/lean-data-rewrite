@@ -356,8 +356,9 @@ class NetLoadStore:
 
     def _read_sql(self, reference=False, *, state_values=False):
         # SQL evaluates the accepted predicate against integral state, including the absent group.
-        predicate = MISSING[self.candidate.missing][1] if self.candidate and not reference else "observed = 0"
-        source = f"({FULL})" if reference else "renewable_stats"
+        use_summary = self.route == "incremental" and not reference
+        predicate = MISSING[self.candidate.missing][1] if use_summary else "observed = 0"
+        source = "renewable_stats" if use_summary else f"({FULL})"
         state = ", demand, unit_rows" if state_values else ""
         return f"""
             WITH v AS (

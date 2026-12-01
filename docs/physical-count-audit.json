@@ -207,6 +207,63 @@
       "seed": 20261202
     }
   },
+  "published_fallback_revision": {
+    "adapter_cases": 12,
+    "agent_trace": [
+      {
+        "candidate": {
+          "amount": "state + new",
+          "coverage": "state + new",
+          "missing": "observed == 0"
+        },
+        "result": "counterexample",
+        "witness": {
+          "after": null,
+          "before": 0,
+          "fields": [
+            "renewable_sum",
+            "observed",
+            "missing"
+          ],
+          "initial": [
+            0,
+            1
+          ],
+          "proposal": [
+            0,
+            1,
+            false
+          ],
+          "reference": [
+            0,
+            0,
+            true
+          ],
+          "unchanged": null
+        }
+      },
+      {
+        "candidate": {
+          "amount": "state - old + new",
+          "coverage": "state - old + new",
+          "missing": "observed == 0"
+        },
+        "result": "kernel_checked"
+      }
+    ],
+    "proof_sha256": "1d6afb0e17fc433d065b086f1091eaef94bead982e82ce5a0cc73ad9c1d7a73b",
+    "source_sha256": {
+      "MarketPrice/BoundedArithmetic.lean": "27692af55136f6c2f1d8a1b48081820f70b6e6e1f225a31a1d26809a1636ca07",
+      "MarketPrice/KeyedLedger.lean": "e50a48a1a94bf90aa894a9ab6c3cccc257d5ca3402205541cdaa8ca68470596c",
+      "MarketPrice/KeyedRevision.lean": "c0d255e3d04bc10886673ddbaabbede077dc3fc7eb3f5fccb256a151786864ad",
+      "MarketPrice/NetLoad.lean": "c84cff94c8682110f47e5b5435962267b035c8246cd37642d03af7560e329939",
+      "MarketPrice/NetLoadInvariant.lean": "1a52010f97c34000f055eaed04dfbd86caf8a6da5e5cd82810932787e0a88934",
+      "net_load/expressions.py": "b2783207f347abec9564e08c061a664902bf65ae4f274eb63d2155ef536c7ad8",
+      "net_load/rule.py": "5446b60c79ceef29ee04c1e18df7bc19807d7a298cfaed222903a59825f04db3",
+      "net_load/store.py": "fd112c572f6f12a2ed2da1a02bfbc48cf9ccf12437d0ffc803c6686bf0a1ed07"
+    },
+    "stale_cache_read_matches_full_reference": true
+  },
   "real_source_revision_benchmark": {
     "checks_physical_unit_count": true,
     "demand_rows": 40320,
