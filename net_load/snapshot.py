@@ -1,0 +1,30 @@
+"""Exercise a real append, then export the exact context for a forecast."""
+from contextlib import closing
+from datetime import datetime, timedelta
+from pathlib import Path
+import sqlite3
+
+from .store import NetLoadStore
+
+
+def append_last_day(sqlite_path, receipt, output):
+    source = Path(sqlite_path).resolve(strict=True)
+    with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db:
+        first, last = db.execute("SELECT min(time),max(time) FROM Demand").fetchone()
+    if first is None or last is None:
+        raise ValueError("demand has no keys")
+    start, cutoff = (datetime.strptime(x[:10], "%Y/%m/%d") for x in (first, last))
+    end = cutoff + timedelta(days=1)
+    with NetLoadStore(receipt=receipt) as store:
+        if store.route != "incremental":
+            raise ValueError(store.reason)
+        store.seed_from_sqlite(source, start, end, observations_before=cutoff)
+        before = store.conn.execute("SELECT count(*) FROM observations").fetchone()[0]
+        applied = store.append_from_sqlite(source, cutoff, end, "append-last-day", 0)
+        refreshed = store.read()
+        if refreshed != store.read(reference=True):
+            raise RuntimeError("appended snapshot differs from full reference")
+        after = store.conn.execute("SELECT count(*) FROM observations").fetchone()[0]
+        store.export_context(output)
+    return {"route": "incremental", "version": applied.version, "appended_rows": after-before,
+            "context_keys": len(refreshed), "matched_full_recompute": True}

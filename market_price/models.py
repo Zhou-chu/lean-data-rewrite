@@ -25,17 +25,18 @@ class CalendarMean:
         return np.where(np.isfinite(known), known, regional)
 
 
-def fit_tree(frame, features=FEATURES, *, threads=4):
+def fit_tree(frame, features=FEATURES, *, threads=4, options=None):
     by_region = frame.groupby("region")["price"].apply(lambda y: np.dot(y, y))
     weights = frame["region"].map({r: float(WEIGHTS[r]) / e for r, e in by_region.items() if e > 0})
     if not np.isfinite(weights).all() or (weights <= 0).any():
         raise ValueError("training requires positive price energy for observed regions")
     weights = weights / weights.mean()
-    model = lgb.LGBMRegressor(
+    defaults = dict(
         n_estimators=240, learning_rate=0.05, num_leaves=31, min_child_samples=50,
         random_state=42, deterministic=True, force_col_wise=True, n_jobs=threads,
         verbosity=-1,
     )
+    model = lgb.LGBMRegressor(**(defaults | (options or {})))
     return model.fit(frame[features], frame["price"], sample_weight=weights,
                      categorical_feature=["region_id"])
 

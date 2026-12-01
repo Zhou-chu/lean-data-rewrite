@@ -19,7 +19,7 @@ def main():
         raise SystemExit("install and sign in to the Codex CLI, or use the replay proposer")
     prompt = (
         "You propose an algebraic data rewrite. Use only the contract and any counterexamples below. "
-        "Return the coefficients as JSON. Solve this directly without tools.\n"
+        "Return a candidate matching the reply schema as JSON. Solve this directly without tools.\n"
         + json.dumps(request)
     )
     with tempfile.TemporaryDirectory(prefix="rewrite-proposer-") as temp:
@@ -29,9 +29,10 @@ def main():
         schema_path.write_text(json.dumps(schema), encoding="utf-8")
         result = subprocess.run(
             [codex, "-a", "never", "exec", "--ephemeral", "--skip-git-repo-check",
+             "-c", "mcp_servers.lean-lsp.enabled=false",
              "-s", "read-only", "--output-schema", str(schema_path),
              "--output-last-message", str(output), "-"],
-            cwd=working, input=prompt, encoding="utf-8", capture_output=True, timeout=105,
+            cwd=working, input=prompt, encoding="utf-8", capture_output=True, timeout=165,
         )
         if result.returncode:
             raise SystemExit(result.stderr[-2000:])

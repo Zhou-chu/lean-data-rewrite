@@ -1,0 +1,115 @@
+"""Workload contract and proof obligations for the second registered family."""
+from dataclasses import dataclass
+from itertools import product
+
+from .expressions import Affine, MISSING
+
+BINDING = "net-load.revision-v1"
+
+
+@dataclass(frozen=True)
+class Candidate:
+    amount: Affine
+    coverage: Affine
+    missing: str
+
+
+class NetLoadFamily:
+    binding = BINDING
+    contract = "unique-key+verified-before-image;micro-MW;nullable-renewables;fixed-demand-spine"
+    source_files = ("MarketPrice/NetLoad.lean", "net_load/rule.py",
+                    "net_load/expressions.py", "net_load/store.py")
+    prompt = {
+        "workload": (
+            "DuckDB repeatedly scans all renewable observations, GROUP BY (region,time), then "
+            "left joins Demand. A 28-day slice can have over one million unit rows; a late "
+            "batch can touch only tens or hundreds of time/region keys. "
+            "Find a rule that only touches changed keys while emitting the same features."
+        ),
+        "reference_contract": [
+            "One observation per (region,time,unit). Initial inserts, corrections, explicit deletes.",
+            "A batch supplies verified before and after images, each absent, NULL or signed micro-MW.",
+            "Group reference uses SUM of observed non-NULL renewable values and counts those values.",
+            "Output net load = demand minus renewable sum if both are known. All-NULL/empty group is missing.",
+            "An observed zero or cancelling nonzero values can legitimately give a total of zero.",
+        ],
+        "candidate_language": {
+            "amount": "affine expression using state, old, new, binary +/-, parentheses and constants 0..16. old/new are amounts or 0.",
+            "coverage": "same grammar, with old/new as observation indicators (0 or 1).",
+            "missing": "one of 'observed == 0', 'observed <= 0', 'observed < 1', 'total == 0', 'False'.",
+        },
+        "reply": {"amount": "string", "coverage": "string", "missing": "string"},
+    }
+    theorems = (
+        "candidate_update", "candidate_missing", "candidate_transaction",
+        "MarketPrice.NetLoad.revisions_correct", "MarketPrice.NetLoad.keyed_correct",
+        "MarketPrice.NetLoad.sum_append",
+    )
+
+    @staticmethod
+    def parse(obj):
+        if not isinstance(obj, dict) or set(obj) != {"amount", "coverage", "missing"}:
+            raise ValueError("candidate requires amount, coverage and missing")
+        missing = obj["missing"]
+        if not isinstance(missing, str) or missing not in MISSING:
+            raise ValueError("unsupported missing predicate")
+        return Candidate(Affine.parse(obj["amount"]), Affine.parse(obj["coverage"]), missing)
+
+    @staticmethod
+    def encode(candidate):
+        return {"amount": candidate.amount.text, "coverage": candidate.coverage.text,
+                "missing": candidate.missing}
+
+    @staticmethod
+    def counterexample(candidate):
+        values = (None, 0, 7, -7)
+        for unchanged, old, new in product(values, repeat=3):
+            total = (unchanged or 0) + (old or 0)
+            count = int(unchanged is not None) + int(old is not None)
+            expect_total = (unchanged or 0) + (new or 0)
+            expect_count = int(unchanged is not None) + int(new is not None)
+            new_total = candidate.amount.evaluate(total, old or 0, new or 0)
+            new_count = candidate.coverage.evaluate(count, int(old is not None), int(new is not None))
+            expected = [expect_total, expect_count, expect_count == 0]
+            actual = [new_total, new_count, MISSING[candidate.missing][2](new_total, new_count)]
+            if actual != expected:
+                return {"unchanged": unchanged, "before": old, "after": new,
+                        "initial": [total, count],
+                        "fields": ["renewable_sum", "observed", "missing"],
+                        "reference": expected, "proposal": actual}
+        return None
+
+    @classmethod
+    def lean_source(cls, candidate):
+        args = {"state": "state", "old": "old", "new": "new"}
+        amount = candidate.amount.render(args)
+        coverage = candidate.coverage.render(args)
+        pred = MISSING[candidate.missing][0]
+        pred = f"({pred} ∧ s = s)"
+        return f"""import MarketPrice.NetLoad
+set_option warningAsError true
+open MarketPrice.NetLoad
+
+theorem candidate_update (state old new : Int) :
+    {amount} = state - old + new ∧
+    {coverage} = state - old + new := by
+  constructor <;> omega
+
+theorem candidate_missing (s n : Int) (_nonneg : 0 ≤ n) :
+    {pred} ↔ n = 0 := by
+  simp only [and_true] <;> omega
+
+def candidateStep (prev oldVal newVal : State) : State :=
+  ⟨(fun state old new => {amount}) prev.total oldVal.total newVal.total,
+   (fun state old new => {coverage}) prev.observed oldVal.observed newVal.observed⟩
+
+theorem candidate_transaction (prev : State) (oldVal newVal : State) :
+    candidateStep prev oldVal newVal = delta prev oldVal newVal := by
+  simp only [candidateStep, delta] <;> congr 1 <;> omega
+
+""" + "\n".join(f"#print axioms {name}" for name in cls.theorems) + "\n"
+
+    @staticmethod
+    def check_adapter(candidate):
+        from .store import replay_adapter
+        return replay_adapter(candidate)

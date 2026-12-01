@@ -1,0 +1,5 @@
+[
+  {"amount": "state + new", "coverage": "state + new", "missing": "total == 0"},
+  {"amount": "state + new", "coverage": "state + new", "missing": "observed == 0"},
+  {"amount": "state - old + new", "coverage": "state - old + new", "missing": "observed == 0"}
+]

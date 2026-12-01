@@ -1,0 +1,47 @@
+import MarketPrice.Blend
+
+set_option warningAsError true
+
+namespace MarketPrice.RegionalLoss
+
+/-- One region's nonnegative weight and its integer numerator for each decision.
+    A common positive denominator can encode any finite rational scoring fold. -/
+structure Term (Decision : Type) where
+  weight : Int
+  loss : Decision → Int
+
+def total {Decision : Type} : List (Term Decision × Decision) → Int
+  | [] => 0
+  | (r, choice) :: rows => r.weight * r.loss choice + total rows
+
+def common {Decision : Type} (choice : Decision) :
+    List (Term Decision × Decision) → Int
+  | [] => 0
+  | (r, _) :: rows => r.weight * r.loss choice + common choice rows
+
+theorem dominates_common {Decision : Type} (choice : Decision)
+    (rows : List (Term Decision × Decision))
+    (valid : ∀ row ∈ rows, 0 ≤ row.1.weight ∧ row.1.loss row.2 ≤ row.1.loss choice) :
+    total rows ≤ common choice rows := by
+  induction rows with
+  | nil => simp [total, common]
+  | cons head tail ih =>
+    have h := valid head (by simp)
+    have htail : ∀ row ∈ tail, 0 ≤ row.1.weight ∧ row.1.loss row.2 ≤ row.1.loss choice :=
+      fun row hr ↦ valid row (by simp [hr])
+    have combined := Int.add_le_add (Int.mul_le_mul_of_nonneg_left h.2 h.1) (ih htail)
+    cases head
+    exact combined
+
+/-- Adding a nonnegative penalty toward a common choice changes only the quadratic moments. -/
+theorem penalized_quadratic (a b c penalty k grid anchor : Int) :
+    a * k * k - 2 * b * k * grid + c * grid * grid +
+      penalty * (k - anchor) * (k - anchor) =
+    (a + penalty) * k * k - 2 * b * k * grid -
+      2 * penalty * anchor * k + c * grid * grid + penalty * anchor * anchor := by
+  grind
+
+#print axioms dominates_common
+#print axioms penalized_quadratic
+
+end MarketPrice.RegionalLoss

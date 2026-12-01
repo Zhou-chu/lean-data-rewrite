@@ -27,7 +27,7 @@ class RuleFamily(Protocol[CandidateT]):
     def encode(self, candidate: CandidateT) -> dict: ...
     def counterexample(self, candidate: CandidateT) -> dict | None: ...
     def lean_source(self, candidate: CandidateT) -> str: ...
-    def check_adapter(self) -> int: ...
+    def check_adapter(self, candidate: CandidateT) -> int: ...
 
 
 def digest(text):
@@ -55,7 +55,8 @@ def prove(family: RuleFamily[CandidateT], candidate: CandidateT, source: str):
         proof.write_text(source, encoding="utf-8")
         checked = _run(["lake", "env", "lean", str(proof)])
     if checked.returncode:
-        return None, (checked.stdout + checked.stderr).strip()[-6000:]
+        diagnostic = (checked.stdout + checked.stderr).replace(str(proof), proof.name)
+        return None, diagnostic.strip()[-6000:]
     axioms = {}
     for name in family.theorems:
         listed = re.search(rf"'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", checked.stdout)
@@ -71,7 +72,7 @@ def prove(family: RuleFamily[CandidateT], candidate: CandidateT, source: str):
         "lean_version": PINNED_VERSION, "candidate": family.encode(candidate),
         "proof_source": source, "proof_sha256": digest(source),
         "source_sha256": source_hashes(family), "axioms": axioms,
-        "adapter_cases": family.check_adapter(),
+        "adapter_cases": family.check_adapter(candidate),
     }, None
 
 
@@ -114,7 +115,7 @@ def command_proposer(command):
         raise ValueError("expected a JSON array of executable and arguments")
 
     def propose(request):
-        result = _run(command, cwd=Path.cwd(), timeout=120, request=json.dumps(request) + "\n")
+        result = _run(command, cwd=Path.cwd(), timeout=180, request=json.dumps(request) + "\n")
         if result.returncode:
             raise ValueError(f"proposer exited with status {result.returncode}: {result.stderr[-1200:]}")
         return json.loads(result.stdout)
@@ -122,23 +123,32 @@ def command_proposer(command):
     return propose
 
 
-def search(family: RuleFamily, propose, max_attempts):
+def search(family: RuleFamily, propose, max_attempts, *, profile=None, on_attempt=None):
     if max_attempts < 1:
         raise ValueError("attempt budget must be positive")
     history = []
     checked_build = False
+
+    def record(entry):
+        history.append(entry)
+        if on_attempt:
+            on_attempt(history)
+
     for _ in range(max_attempts):
-        candidate_obj = propose({"binding": family.binding, "interface": family.prompt, "history": history})
+        request = {"binding": family.binding, "interface": family.prompt, "history": history}
+        if profile is not None:
+            request["measured_workload"] = profile
+        candidate_obj = propose(request)
         if candidate_obj is None:
             break
         try:
             candidate = family.parse(candidate_obj)
         except ValueError as exc:
-            history.append({"candidate": candidate_obj, "result": "invalid_schema", "reason": str(exc)})
+            record({"candidate": candidate_obj, "result": "invalid_schema", "reason": str(exc)})
             continue
         failure = family.counterexample(candidate)
         if failure is not None:
-            history.append({"candidate": candidate_obj, "result": "counterexample", "witness": failure})
+            record({"candidate": candidate_obj, "result": "counterexample", "witness": failure})
             continue
         if not checked_build:
             build = _run(["lake", "build"], timeout=180)
@@ -146,7 +156,7 @@ def search(family: RuleFamily, propose, max_attempts):
                 raise ValueError(f"Lean library build failed: {build.stdout} {build.stderr}")
             checked_build = True
         receipt, reason = prove(family, candidate, family.lean_source(candidate))
-        history.append({
+        record({
             "candidate": candidate_obj, "result": "kernel_checked" if receipt else "lean_rejected",
             **({"reason": reason} if reason else {}),
         })

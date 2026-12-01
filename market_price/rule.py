@@ -78,7 +78,7 @@ theorem adapter_eq (s : MarketPrice.Moments) (k g : Int) :
 """
 
     @staticmethod
-    def check_adapter():
+    def check_adapter(_candidate):
         cases = [
             [(-7, -2, -8), (11, 3, 23)],
             [(100, 0, 10)],
