@@ -8,5 +8,6 @@ import MarketPrice.RegionalLoss
 import MarketPrice.SupplyShape
 import MarketPrice.SimplexLoss
 import MarketPrice.DaySetLoss
+import MarketPrice.Chronology
 import MarketPrice.OfferEnvelope
 import MarketPrice.Reserve

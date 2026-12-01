@@ -1,6 +1,8 @@
 from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from itertools import product
+import json
 from pathlib import Path
 import random
 import sqlite3
@@ -11,7 +13,7 @@ from unittest.mock import patch
 
 import duckdb
 
-from net_load.store import Change, DemandChange, Snapshot, NetLoadStore
+from net_load.store import Change, DemandChange, Snapshot, NetLoadStore, MAX_MICRO_MW
 from net_load.rule import NetLoadFamily
 from net_load.features import augment, read_context, write_context
 from rewrite_lab.certify import search
@@ -43,6 +45,21 @@ class ProposalTests(unittest.TestCase):
             {"state": "state", "old": "old", "new": "new"}, hugeint_literals=True))
         self.assertEqual(family.check_adapter(candidate), 12)
 
+    def test_duckdb_arithmetic_at_the_formal_aggregate_domain_edges(self):
+        family = NetLoadFamily()
+        candidate = family.parse({**GOOD, "amount": "(16 - 7) + (new + (state - old)) - 9"})
+        compiled = candidate.amount.render(
+            {"state": "state", "old": "old_value", "new": "new_value"}, hugeint_literals=True)
+        cap = MAX_MICRO_MW * (2**63 - 1)
+        with duckdb.connect() as db:
+            for state, old, new in product((-cap, 0, cap), repeat=3):
+                actual, = db.execute(f"""
+                    SELECT {compiled} FROM (
+                        SELECT ?::HUGEINT AS state, ?::HUGEINT AS old_value, ?::HUGEINT AS new_value
+                    ) AS inputs
+                """, [str(state), str(old), str(new)]).fetchone()
+                self.assertEqual(actual, candidate.amount.evaluate(state, old, new))
+
     def test_provider_failure_is_checkpointed_and_consumes_an_attempt(self):
         history_seen = []
         observed = []
@@ -62,6 +79,21 @@ class ProposalTests(unittest.TestCase):
 
 
 class StoreTests(unittest.TestCase):
+    def test_stale_receipt_falls_back_and_preserves_full_snapshot_semantics(self):
+        proof = Path("examples/receipts/net-load.json")
+        record = json.loads(proof.read_text(encoding="utf-8"))
+        record["source_sha256"]["net_load/store.py"] = "0" * 64
+        with tempfile.TemporaryDirectory() as tmp:
+            stale = Path(tmp) / "stale.json"
+            stale.write_text(json.dumps(record), encoding="utf-8")
+            with NetLoadStore(receipt=stale, threads=1) as fallback:
+                self.assertEqual(fallback.route, "full")
+                self.assertIn("differs", fallback.reason)
+                fallback.set_demand([("R1", T, 10)])
+                fallback.apply("one", 0, [Change("R1", T, "unknown", None, P(None))])
+                self.assertEqual(fallback.read(state_values=True), [("R1", T, None, 0, None, 10, 1)])
+                self.assertEqual(fallback.read(state_values=True), fallback.read(reference=True, state_values=True))
+
     def test_revisions_null_retry_and_missing_receipt(self):
         proof = Path("runs/net-load/receipt.json")
         if not proof.exists():

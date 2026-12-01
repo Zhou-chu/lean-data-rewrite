@@ -9,7 +9,7 @@ import pandas as pd
 
 from rewrite_lab.certify import write_json
 
-from .day_risk import daily_matrix, expected_course_score, expected_weights
+from .day_risk import daily_matrix, expected_course_score, expected_loss, expected_weights
 from .deployment import ASSESSMENT, BASELINE, _predict
 from .recency_study import BASE as BASE_MODE
 from .study import _frame, _held
@@ -39,17 +39,25 @@ def run(args):
         weights, count = expected_weights(energy, args.days)
         tallies = {}
         scores = {}
+        reference = {}
         for key, recipe in candidates.items():
             prediction = _predict(training,target,recipe,args.threads)
             if not np.isfinite(prediction).all() or prediction.shape != actual.shape:
                 raise ValueError("prediction must be finite and aligned with historical labels")
             err = daily_matrix(target,(actual-prediction)**2)
             tallies[key] = float(np.sum(weights*err))
+            if args.verify_direct:
+                direct, direct_count = expected_loss(energy, err, args.days)
+                if direct_count != count or not np.isclose(tallies[key], direct, rtol=1e-12, atol=1e-12):
+                    raise RuntimeError("direct and factored evaluation differ")
+                reference[key] = abs(direct-tallies[key])
             if args.score:
                 scores[key] = expected_course_score(energy, err, args.days)
         result[date] = {"combinations":count,"mean_loss":tallies}
         if scores:
             result[date]["mean_score"] = scores
+        if reference:
+            result[date]["direct_evaluation_absolute_difference"] = reference
         print(json.dumps({"date":date,**result[date]}),flush=True)
     summary = {"sampling_model": "uniform complete day subsets per origin", "assessment": result,
                "mean_loss": {key: mean(row["mean_loss"][key] for row in result.values()) for key in candidates}}
@@ -68,6 +76,7 @@ def main():
     parser.add_argument("--supply-context", type=Path)
     parser.add_argument("--window", nargs="+", help="historical 28-day origin dates in YYYY-MM-DD format")
     parser.add_argument("--score", action="store_true", help="also evaluate the nonlinear course score")
+    parser.add_argument("--verify-direct", action="store_true", help="cross-check full enumeration separately for every prediction")
     parser.add_argument("--days", type=int, default=12)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--out", type=Path, required=True)

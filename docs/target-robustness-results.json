@@ -2375,6 +2375,186 @@
       "weighted_zones": 0.470436596131944
     }
   },
+  "calendar_shape_sensitivity": {
+    "averages": {
+      "balanced_weekday_weekend": {
+        "light_clip": 0.3595950677976077,
+        "long_baseline": 0.5532250360860199,
+        "strong_clip": 0.3562307583205255
+      },
+      "one_contiguous_run": {
+        "light_clip": 0.3684566237249916,
+        "long_baseline": 0.4401425866039192,
+        "strong_clip": 0.36638472043461456
+      },
+      "two_separated_six_day_runs": {
+        "light_clip": 0.3765679584574136,
+        "long_baseline": 0.4985303784894518,
+        "strong_clip": 0.3738328586824491
+      }
+    },
+    "windows": {
+      "1997-10-01": {
+        "balanced_weekday_weekend": {
+          "models": {
+            "light_clip": {
+              "mean_loss": 0.3390261227647352,
+              "mean_score": 0.6417012105833386
+            },
+            "long_baseline": {
+              "mean_loss": 0.35980716010861613,
+              "mean_score": 0.6334258979190854
+            },
+            "strong_clip": {
+              "mean_loss": 0.3365562114027024,
+              "mean_score": 0.6426426193839878
+            }
+          },
+          "sets": 4096
+        },
+        "one_contiguous_run": {
+          "models": {
+            "light_clip": {
+              "mean_loss": 0.44155909077554567,
+              "mean_score": 0.6017910809660773
+            },
+            "long_baseline": {
+              "mean_loss": 0.45902317671701065,
+              "mean_score": 0.5968553654507103
+            },
+            "strong_clip": {
+              "mean_loss": 0.44007881889069345,
+              "mean_score": 0.6021366141146733
+            }
+          },
+          "sets": 17
+        },
+        "two_separated_six_day_runs": {
+          "models": {
+            "light_clip": {
+              "mean_loss": 0.3923531611369198,
+              "mean_score": 0.6213480668395591
+            },
+            "long_baseline": {
+              "mean_loss": 0.4207459291006001,
+              "mean_score": 0.611913003936269
+            },
+            "strong_clip": {
+              "mean_loss": 0.3901115066903441,
+              "mean_score": 0.622169177008621
+            }
+          },
+          "sets": 136
+        }
+      },
+      "1997-11-01": {
+        "balanced_weekday_weekend": {
+          "models": {
+            "light_clip": {
+              "mean_loss": 0.3671372098448845,
+              "mean_score": 0.6317761510833982
+            },
+            "long_baseline": {
+              "mean_loss": 0.38669766608620715,
+              "mean_score": 0.6221430856782517
+            },
+            "strong_clip": {
+              "mean_loss": 0.36658106730723217,
+              "mean_score": 0.6319983520466705
+            }
+          },
+          "sets": 4096
+        },
+        "one_contiguous_run": {
+          "models": {
+            "light_clip": {
+              "mean_loss": 0.29336643534190976,
+              "mean_score": 0.6666328986029769
+            },
+            "long_baseline": {
+              "mean_loss": 0.32263076452315564,
+              "mean_score": 0.6481400468632522
+            },
+            "strong_clip": {
+              "mean_loss": 0.2931078485228172,
+              "mean_score": 0.6669379010530161
+            }
+          },
+          "sets": 17
+        },
+        "two_separated_six_day_runs": {
+          "models": {
+            "light_clip": {
+              "mean_loss": 0.3751582796768407,
+              "mean_score": 0.6299373067397249
+            },
+            "long_baseline": {
+              "mean_loss": 0.39398484533883105,
+              "mean_score": 0.620097338979318
+            },
+            "strong_clip": {
+              "mean_loss": 0.3748227436515555,
+              "mean_score": 0.6301015465066755
+            }
+          },
+          "sets": 136
+        }
+      },
+      "1997-12-01": {
+        "balanced_weekday_weekend": {
+          "models": {
+            "light_clip": {
+              "mean_loss": 0.37262187078320336,
+              "mean_score": 0.6264919694316329
+            },
+            "long_baseline": {
+              "mean_loss": 0.9131702820632366,
+              "mean_score": 0.525331487885822
+            },
+            "strong_clip": {
+              "mean_loss": 0.36555499625164184,
+              "mean_score": 0.6296791023301571
+            }
+          },
+          "sets": 4096
+        },
+        "one_contiguous_run": {
+          "models": {
+            "light_clip": {
+              "mean_loss": 0.37044434505751944,
+              "mean_score": 0.6269051462101201
+            },
+            "long_baseline": {
+              "mean_loss": 0.5387738185715912,
+              "mean_score": 0.5787730885969993
+            },
+            "strong_clip": {
+              "mean_loss": 0.365967493890333,
+              "mean_score": 0.6292256450347491
+            }
+          },
+          "sets": 17
+        },
+        "two_separated_six_day_runs": {
+          "models": {
+            "light_clip": {
+              "mean_loss": 0.3621924345584803,
+              "mean_score": 0.6291339568077494
+            },
+            "long_baseline": {
+              "mean_loss": 0.6808603610289242,
+              "mean_score": 0.5554351837528018
+            },
+            "strong_clip": {
+              "mean_loss": 0.3565643257054477,
+              "mean_score": 0.631736143495948
+            }
+          },
+          "sets": 136
+        }
+      }
+    }
+  },
   "comparison_with_historical_bids": {
     "assessment": {
       "1997-10-01": {
@@ -15166,6 +15346,57 @@
     "prediction_bytes_identical": true,
     "variant": "subset_loss_exact"
   },
+  "physical_reserve_exact": {
+    "mean_loss": {
+      "reserve_average": 0.3879064110471331,
+      "strong_clip": 0.3867321016194469
+    },
+    "three_week_score": {
+      "reserve_average": 0.6209219680353162,
+      "strong_clip": 0.6213393549734726
+    },
+    "windows": {
+      "1997-10-01": {
+        "combinations": 30421755,
+        "metrics": {
+          "reserve_average": {
+            "mean_loss": 0.3617222033437736,
+            "mean_score": 0.632288173284342
+          },
+          "strong_clip": {
+            "mean_loss": 0.35999159437481265,
+            "mean_score": 0.6329155719259341
+          }
+        }
+      },
+      "1997-11-01": {
+        "combinations": 30421755,
+        "metrics": {
+          "reserve_average": {
+            "mean_loss": 0.40835120534034247,
+            "mean_score": 0.6144828893628445
+          },
+          "strong_clip": {
+            "mean_loss": 0.4085190143255927,
+            "mean_score": 0.6144439744571382
+          }
+        }
+      },
+      "1997-12-01": {
+        "combinations": 30421755,
+        "metrics": {
+          "reserve_average": {
+            "mean_loss": 0.39364582445728313,
+            "mean_score": 0.6202389331391889
+          },
+          "strong_clip": {
+            "mean_loss": 0.39168569615793536,
+            "mean_score": 0.6208460965022887
+          }
+        }
+      }
+    }
+  },
   "physical_reserves": {
     "assessment": {
       "1997-10-01": {
@@ -19043,6 +19274,186 @@
     "selected_artifact": "clip50_p01",
     "static_and_snapshot_identical_keys": true,
     "unchanged_after_sentinel_injection": true
+  },
+  "tail_residual": {
+    "assessment": {
+      "1997-10-01": {
+        "strong_clip": {
+          "fraction_beating_baseline": 0.0,
+          "mean_loss": 0.34837091756081645,
+          "mean_paired_gain": 0.0,
+          "paired_gain_quantiles_05_50_95": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "1997-11-01": {
+        "strong_clip": {
+          "fraction_beating_baseline": 0.0,
+          "mean_loss": 0.4100472979978616,
+          "mean_paired_gain": 0.0,
+          "paired_gain_quantiles_05_50_95": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "1997-12-01": {
+        "strong_clip": {
+          "fraction_beating_baseline": 0.0,
+          "mean_loss": 0.37897542215126234,
+          "mean_paired_gain": 0.0,
+          "paired_gain_quantiles_05_50_95": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "chosen_by_development_loss": "strong_clip",
+    "mean_subset_dev_loss": {
+      "leading_region50": 0.38186712844158344,
+      "restore100": 0.38538975150950655,
+      "restore25": 0.38174359321769386,
+      "restore50": 0.3825662364255904,
+      "strong_clip": 0.3813136928991717
+    }
+  },
+  "tree_regularization": {
+    "assessment": {
+      "1997-10-01": {
+        "standard": {
+          "fraction_beating_baseline": 0.0,
+          "mean_loss": 0.34837091756081645,
+          "mean_paired_gain": 0.0,
+          "paired_gain_quantiles_05_50_95": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "standard_threshold_average": {
+          "fraction_beating_baseline": 0.30859375,
+          "mean_loss": 0.3500169048016417,
+          "mean_paired_gain": -0.0016459872408253098,
+          "paired_gain_quantiles_05_50_95": [
+            -0.008067440663222972,
+            -0.0012243700934023993,
+            0.0031101448598847767
+          ]
+        }
+      },
+      "1997-11-01": {
+        "standard": {
+          "fraction_beating_baseline": 0.0,
+          "mean_loss": 0.4100472979978616,
+          "mean_paired_gain": 0.0,
+          "paired_gain_quantiles_05_50_95": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "standard_threshold_average": {
+          "fraction_beating_baseline": 0.24609375,
+          "mean_loss": 0.41080250350672765,
+          "mean_paired_gain": -0.00075520550886599,
+          "paired_gain_quantiles_05_50_95": [
+            -0.0023199031659744407,
+            -0.0007660219623525782,
+            0.0008720708658667281
+          ]
+        }
+      },
+      "1997-12-01": {
+        "standard": {
+          "fraction_beating_baseline": 0.0,
+          "mean_loss": 0.37897542215126234,
+          "mean_paired_gain": 0.0,
+          "paired_gain_quantiles_05_50_95": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "standard_threshold_average": {
+          "fraction_beating_baseline": 0.55078125,
+          "mean_loss": 0.3773662099503634,
+          "mean_paired_gain": 0.001609212200898974,
+          "paired_gain_quantiles_05_50_95": [
+            -0.0014158182604084857,
+            0.00016026786475625832,
+            0.0073949754250813154
+          ]
+        }
+      }
+    },
+    "chosen_by_development_loss": "standard_threshold_average",
+    "mean_subset_dev_loss": {
+      "bagged_average": 0.380268970396439,
+      "random_thresholds": 0.3834860371841473,
+      "regularized_compact": 0.381420415434301,
+      "standard": 0.3813136928991717,
+      "standard_bagged_average": 0.380261493713446,
+      "standard_compact_average": 0.380763649293887,
+      "standard_threshold_average": 0.3800144540582731,
+      "structural_median": 0.3804268543732211
+    }
+  },
+  "tree_regularization_exact": {
+    "mean_loss": {
+      "standard": 0.3867321016194469,
+      "standard_threshold_average": 0.38710709016506967
+    },
+    "three_week_score": {
+      "standard": 0.6213393549734726,
+      "standard_threshold_average": 0.6215454649698446
+    },
+    "windows": {
+      "1997-10-01": {
+        "combinations": 30421755,
+        "metrics": {
+          "standard": {
+            "mean_loss": 0.35999159437481265,
+            "mean_score": 0.6329155719259341
+          },
+          "standard_threshold_average": {
+            "mean_loss": 0.3617229360214914,
+            "mean_score": 0.6323938716611152
+          }
+        }
+      },
+      "1997-11-01": {
+        "combinations": 30421755,
+        "metrics": {
+          "standard": {
+            "mean_loss": 0.4085190143255927,
+            "mean_score": 0.6144439744571382
+          },
+          "standard_threshold_average": {
+            "mean_loss": 0.40930109114155927,
+            "mean_score": 0.6142123700589772
+          }
+        }
+      },
+      "1997-12-01": {
+        "combinations": 30421755,
+        "metrics": {
+          "standard": {
+            "mean_loss": 0.39168569615793536,
+            "mean_score": 0.6208460965022887
+          },
+          "standard_threshold_average": {
+            "mean_loss": 0.3902972433321584,
+            "mean_score": 0.6216059592398568
+          }
+        }
+      }
+    }
   },
   "wide_date_span": {
     "days_per_subset": 12,
