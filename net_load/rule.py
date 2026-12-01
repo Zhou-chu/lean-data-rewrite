@@ -18,7 +18,7 @@ class NetLoadFamily:
     binding = BINDING
     contract = "unique-key+verified-before-image;micro-MW;nullable-renewables;fixed-demand-spine"
     source_files = ("MarketPrice/NetLoad.lean", "MarketPrice/NetLoadInvariant.lean",
-                    "MarketPrice/KeyedRevision.lean", "MarketPrice/KeyedLedger.lean",
+                    "MarketPrice/KeyedRevision.lean", "MarketPrice/KeyedLedger.lean", "MarketPrice/BoundedArithmetic.lean",
                     "net_load/rule.py", "net_load/expressions.py",
                     "net_load/store.py")
     prompt = {
@@ -46,6 +46,7 @@ class NetLoadFamily:
     theorems = (
         "candidate_update", "candidate_missing", "candidate_transaction",
         "candidate_keyed_summary", "candidate_keyed_unit_count", "candidate_missing_on_rows",
+        "candidate_render_matches_lean", "candidate_adapter_bound", "candidate_decimal_bounds",
         "MarketPrice.NetLoad.revisions_correct", "MarketPrice.NetLoad.keyed_correct",
         "MarketPrice.NetLoad.sum_append",
         "MarketPrice.NetLoad.summary_perm", "MarketPrice.NetLoad.ledger_correct",
@@ -56,6 +57,8 @@ class NetLoadFamily:
         "MarketPrice.NetLoad.KeyedRevision.batch_row_count_correct",
         "MarketPrice.NetLoad.KeyedLedger.patch_state_correct",
         "MarketPrice.NetLoad.KeyedLedger.ledger_correct",
+        "MarketPrice.BoundedArithmetic.duckdb_aggregate_fits",
+        "MarketPrice.BoundedArithmetic.duckdb_expr_fits",
     )
 
     @staticmethod
@@ -93,14 +96,39 @@ class NetLoadFamily:
 
     @classmethod
     def lean_source(cls, candidate):
+        from .store import MAX_MICRO_MW
+
         args = {"state": "state", "old": "old", "new": "new"}
         amount = candidate.amount.render(args)
         coverage = candidate.coverage.render(args)
         pred = MISSING[candidate.missing][0]
         return f"""import MarketPrice.KeyedLedger
+import MarketPrice.BoundedArithmetic
 set_option warningAsError true
 open MarketPrice.NetLoad
 open MarketPrice.NetLoad.KeyedRevision
+open MarketPrice.BoundedArithmetic
+
+def amountTree (state old new : Int) : Expr := {candidate.amount.lean_tree()}
+def coverageTree (state old new : Int) : Expr := {candidate.coverage.lean_tree()}
+
+theorem candidate_adapter_bound : aggregateLimit = {MAX_MICRO_MW} * (2^63 - 1) := rfl
+
+theorem candidate_render_matches_lean (state old new : Int) :
+    eval (amountTree state old new) = {amount} ∧
+    eval (coverageTree state old new) = {coverage} := by
+  constructor <;> rfl
+
+theorem candidate_decimal_bounds (state old new : Int)
+    (hs : Within aggregateLimit state) (ho : Within aggregateLimit old) (hn : Within aggregateLimit new) :
+    allWithin decimalLimit (amountTree state old new) ∧ allWithin decimalLimit (coverageTree state old new) := by
+  constructor
+  · apply duckdb_expr_fits
+    · simp [amountTree, leafCount] <;> decide
+    · simp [amountTree, boundedLeaves, hs, ho, hn] <;> unfold Within aggregateLimit <;> decide
+  · apply duckdb_expr_fits
+    · simp [coverageTree, leafCount] <;> decide
+    · simp [coverageTree, boundedLeaves, hs, ho, hn] <;> unfold Within aggregateLimit <;> decide
 
 theorem candidate_update (state old new : Int) :
     {amount} = state - old + new ∧

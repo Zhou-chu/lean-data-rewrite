@@ -1,13 +1,13 @@
 {
-  "chosen_by_development_loss": "proxyless_clip",
+  "chosen_by_development_loss": "clip50_p01",
   "chosen_recipe": {
-    "family": "target_clip",
-    "variant": "proxyless_clip"
+    "family": "tail_tune",
+    "variant": "clip50_p01"
   },
   "deployed_recipe": {
-    "family": "target_clip",
-    "variant": "proxyless_clip"
+    "family": "tail_tune",
+    "variant": "clip50_p01"
   },
-  "deployed_variant": "proxyless_clip",
+  "deployed_variant": "clip50_p01",
   "schema": "lean-data-rewrite.loss-deployment/v1"
 }

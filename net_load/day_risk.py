@@ -87,6 +87,21 @@ def expected_weights(energy, sample_days=12, *, chunk=256):
     return np.concatenate([lweight, rweight]) * (region_weights/count), count
 
 
+def sampled_weights(energy, sample_days=12, *, draws=8192, seed=92):
+    """Estimate the same coefficients on a fixed uniform draw of date subsets."""
+    energy = _checked_energy(energy, sample_days, 1)
+    if draws < 1:
+        raise ValueError("draw count must be positive")
+    rng = np.random.default_rng(seed)
+    members = np.asarray([rng.choice(len(energy), sample_days, replace=False) for _ in range(draws)])
+    inverse = 1.0/energy[members].sum(axis=1)
+    all_days = members.ravel()
+    return np.column_stack([
+        np.bincount(all_days, weights=np.repeat(inverse[:, index], sample_days), minlength=len(energy))
+        * (float(WEIGHTS[region])/draws) for index, region in enumerate(REGIONS)
+    ])
+
+
 def expected_course_score(energy, errors, sample_days=12, *, chunk=256):
     """Average the actual score transform per subset before averaging across weeks."""
     energy = _checked_energy(energy, sample_days, chunk)

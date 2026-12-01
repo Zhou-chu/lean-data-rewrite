@@ -36,6 +36,13 @@ class ProposalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             NetLoadFamily.parse({**GOOD, "amount": "read_csv('anything')"})
 
+    def test_algebraically_redundant_literals_use_the_same_duckdb_type(self):
+        family = NetLoadFamily()
+        candidate = family.parse({**GOOD, "amount": "state - old + new + (16 - 16)"})
+        self.assertIn("16::HUGEINT", candidate.amount.render(
+            {"state": "state", "old": "old", "new": "new"}, hugeint_literals=True))
+        self.assertEqual(family.check_adapter(candidate), 12)
+
     def test_provider_failure_is_checkpointed_and_consumes_an_attempt(self):
         history_seen = []
         observed = []

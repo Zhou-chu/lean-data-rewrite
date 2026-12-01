@@ -63,6 +63,58 @@
     "differing_rows_vs_static_source": 0,
     "predictions_unchanged_from_prior_context_on_same_model": true
   },
+  "intermediate_bounds": {
+    "agent_trace": [
+      {
+        "candidate": {
+          "amount": "state + new",
+          "coverage": "state + new",
+          "missing": "observed == 0"
+        },
+        "result": "counterexample",
+        "witness": {
+          "after": null,
+          "before": 0,
+          "fields": [
+            "renewable_sum",
+            "observed",
+            "missing"
+          ],
+          "initial": [
+            0,
+            1
+          ],
+          "proposal": [
+            0,
+            1,
+            false
+          ],
+          "reference": [
+            0,
+            0,
+            true
+          ],
+          "unchanged": null
+        }
+      },
+      {
+        "candidate": {
+          "amount": "state - old + new",
+          "coverage": "state - old + new",
+          "missing": "observed == 0"
+        },
+        "result": "kernel_checked"
+      }
+    ],
+    "alternate_adapter_cases": 12,
+    "alternate_candidate": {
+      "amount": "state - old + new + (16 - 16)",
+      "coverage": "state - old + new - 7 + 7",
+      "missing": "observed < 1"
+    },
+    "alternate_proof_sha256": "c8017579cd6824f2da5d896ac76205d45bb7c06eeaf51205fb13ef9ad83ecaa9",
+    "proof_sha256": "1d6afb0e17fc433d065b086f1091eaef94bead982e82ce5a0cc73ad9c1d7a73b"
+  },
   "keyed_ledger": {
     "adapter_cases": 12,
     "agent_trace": [

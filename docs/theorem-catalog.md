@@ -8,6 +8,7 @@
 | `MarketPrice.NetLoad.summary_perm`、`ledger_correct` | 分片列表顺序不改变摘要。具有正确旧像分解的任意长度修订序列保持结果 | 对得到的数据累积执行事务，可按任意输入顺序重放同一批次 | 重试 ID、事务失败恢复和批次来源由引擎记录 |
 | `MarketPrice.NetLoad.KeyedRevision.matching_replace`、`replacement_net_correct`、`batch_summary_correct`、`batch_row_count_correct` | 直接对带机组键的行列表作替换。批次的旧像可任意排列，但须恰好是被触及的当前行。物理行数包含现存 NULL，另一个计数只含已知值 | 同一个已核验的仿射候选维护出力、已知值数和物理行数，完整快照直接导出这些摘要 | SQL 主键、新像唯一性及版本检查由适配器实施，数据库执行结果由差分回放核对 |
 | `MarketPrice.NetLoad.KeyedLedger.ledger_correct` | 对任意经验证的带键修订序列，以前一批结果核对当前旧像，逐批摘要与最终源关系摘要相等 | 当前发布证明记录检查该定理。引擎用相同契约执行 320 个连续的事务 | 实际事务、恢复、版本检查和无效批次由 DuckDB 执行并另行测试 |
+| `MarketPrice.BoundedArithmetic.duckdb_aggregate_fits`、`duckdb_expr_fits` | 在单元定点数和分组行数界内，分组和有一个统一上界。有限语法树的每个中间值均落在 38 位十进制定点范围，包括最终相消的表达式 | 候选从同一个语法树生成 Lean 表达式和 DuckDB 整数运算，SQL 常数也显式使用 `HUGEINT` | 转成微兆瓦的舍入与 DuckDB 输入范围检查在数据边界执行 |
 | `MarketPrice.NetLoad.demand_shift` | 一个有观测组的需求从旧值调整为新值时，净负荷的变化等于需求差 | 需求可用值和机组修订可同批提交。需求单独修订时复用原机组摘要 | NULL 需求、混合批次 rollback 和同期版本 |
 | `MarketPrice.RegionalLoss.dominates_common` | 同一个校准折，若每区网格选择最小化该区损失，则非负加权总损失不超过任何共用权重 | 用全局、独立分区、收缩三种策略比较模型混合 | 留出期是否受益。固定旧折预测和正区域能量是必要输入 |
 | `MarketPrice.RegionalLoss.row_weights_reassociate` | 清分母后，区级比例乘平方误差和等于将该比例乘到每一行再加总 | LightGBM 与 CatBoost 共享课程损失对应的逐行训练权重 | 训练用历史标签能量，测试标签能量未知。模型拟合仍由各引擎执行 |

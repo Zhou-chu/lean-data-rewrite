@@ -32,19 +32,19 @@ python -m rewrite_lab search --agent-command '["python","examples/codex_proposer
 
 第二条命令可接入已登录的 Codex CLI。传给提案器的工作负载是抽象数学契约和反例。命令由运行者配置。新规则家族实现 `RuleFamily`，声明候选语法、语义、证明依赖、反例检查和适配器回放，再把它加入 CLI 和对应数据系统的绑定。
 
-## 在课程数据库上复现
+## 生成课程格式的预测
 
 请通过课程渠道取得原始 SQLite 和示例文件。数据库、逐行特征和预测留在本机。首次运行 DuckDB 需要加载其官方 SQLite 扩展。
 
 ```sh
 python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
 python -m market_price features data/train_data.db --labels --out runs/train_features.parquet
-python -m market_price backtest runs/train_features.parquet --holdout-start 1997-12-01 --sample-days 12 --receipt runs/replay/receipt.json --benchmark --out runs/holdout.json
-python -m market_price forecast runs/train_features.parquet data/test_input_demo.db --train-before 1997-01-15 --template data/test_output_demo.csv --receipt runs/replay/receipt.json --out runs/test_output.csv
+python -m net_load context data/train_data.db --out runs/train-net.parquet
+python -m net_load append-last-day data/test_input_demo.db --receipt examples/receipts/net-load.json --state-values --out runs/demo-net.parquet
+python -m net_load.deployment predict runs/train_features.parquet runs/train-net.parquet data/test_input_demo.db --selection examples/forecast_selection.json --train-before 1997-01-15 --test-context runs/demo-net.parquet --coherent-context --template data/test_output_demo.csv --out runs/test_output.csv
 ```
 
-在正式测试文件上，若其最早日严格晚于训练集，可省略 `--train-before`。用与该批次匹配的模板或省略 `--template`。程序检查每天每区域的 288 个时点。省略 `--receipt` 或传入与当前代码不匹配的记录，校准走逐候选重扫。生产使用前可运行 `verify` 重验本地记录。
+对正式测试文件，将示例 SQLite 和模板替换成同一批次的文件。若其最早日严格晚于训练集，可省略 `--train-before`。程序检查每区域每天的 288 个时点。预测入口也支持直接读取静态输入。省略 `--test-context` 与 `--coherent-context` 即可自动构造完整净负荷特征。可用 `python -m unittest discover -s tests -v` 运行本地回归测试。
 
 历史开发和评估后冻结的净负荷方案见 [发布预测配置](examples/forecast_selection.json)。它使用 `python -m net_load.deployment predict` 运行，可以消费增量快照。 [运行命令与时间切分](docs/deployment-evaluation-plan.md)
 

@@ -239,7 +239,7 @@ class NetLoadStore:
     def _delta_sql(self):
         def expr(expression, col, prior, after):
             return expression.render({"state": f"coalesce(s.{col}, 0::HUGEINT)",
-                                      "old": f"p.{prior}", "new": f"p.{after}"})
+                                      "old": f"p.{prior}", "new": f"p.{after}"}, hugeint_literals=True)
         amount = expr(self.candidate.amount, "total", "old_total", "new_total")
         count = expr(self.candidate.coverage, "observed", "old_count", "new_count")
         units = expr(self.candidate.coverage, "unit_rows", "old_rows", "new_rows")

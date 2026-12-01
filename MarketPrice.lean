@@ -3,6 +3,7 @@ import MarketPrice.NetLoad
 import MarketPrice.NetLoadInvariant
 import MarketPrice.KeyedRevision
 import MarketPrice.KeyedLedger
+import MarketPrice.BoundedArithmetic
 import MarketPrice.RegionalLoss
 import MarketPrice.SupplyShape
 import MarketPrice.SimplexLoss

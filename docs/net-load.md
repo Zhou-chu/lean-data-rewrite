@@ -71,7 +71,9 @@ python -m net_load predict runs/train_features.parquet runs/train-net.parquet da
 
 连续修订的证明把每批旧像约束连接到前一批产生的源关系。状态只沿修订前进，证明覆盖已知值计数、出力总和和物理行数。三次完整契约提案均在第一轮通过。另一次分阶段提案重现了删除已知零值的反例和随后修订。
 
-在官方示例的真实最后一天数据上又模拟了 20 次需求改值和 20 次机组改值，覆盖 20 个时点区域键。增量状态与全量重算一致。导出后运行发布模型，79 条预测随输入改变，所有改变都落在时点本身或同日的变化率依赖范围内。此处检验特征传递和回滚，使用的是控制输入。
+证明记录还检查数值域。机组容量限制在正负 `10^14` 微兆瓦，分组大小受有符号 64 位计数的范围约束，因此汇总值落入可核验的整数范围。候选语句最多含 100 个叶节点。从同一棵语法树生成 Lean 和 DuckDB 表达式，Lean 证明所有中间值也在 `DECIMAL(38,0)` 的范围内，运行端的运算类型为 `HUGEINT`。
+
+在官方示例的真实最后一天数据上又模拟了 20 次需求改值和 20 次机组改值，覆盖 20 个时点区域键。增量状态与全量重算一致。导出后运行轻度截尾模型，79 条预测随输入改变，所有改变都落在时点本身或同日的变化率依赖范围内。此处检验特征传递和回滚，使用的是控制输入。
 
 ```sh
 python -m net_load.snapshot_audit data/test_input_demo.db examples/receipts/net-load.json --context runs/demo-simulated.parquet --out runs/demo-revision-audit.json

@@ -31,13 +31,18 @@ class Affine:
                            self._walk(node.right, var, lit, combine))
         raise ValueError("expressions use state, old, new, small constants and binary +/-")
 
-    def render(self, names):
-        return self._walk(self.tree, names.__getitem__, str,
+    def render(self, names, *, hugeint_literals=False):
+        literal = (lambda n: f"{n}::HUGEINT") if hugeint_literals else str
+        return self._walk(self.tree, names.__getitem__, literal,
                           lambda add, a, b: f"({a} {'+' if add else '-'} {b})")
 
     def evaluate(self, state, old, new):
         return self._walk(self.tree, {"state": state, "old": old, "new": new}.__getitem__, int,
                           lambda add, a, b: a + b if add else a - b)
+
+    def lean_tree(self):
+        return self._walk(self.tree, lambda name: f"(.leaf {name})", lambda n: f"(.leaf {n})",
+                          lambda add, left, right: f"(.{'add' if add else 'sub'} {left} {right})")
 
 
 MISSING = {

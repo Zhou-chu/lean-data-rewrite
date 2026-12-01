@@ -6,7 +6,7 @@ import pandas as pd
 
 from market_price.blend import REGIONS, WEIGHTS
 from market_price.models import squared_loss_weights
-from net_load.day_risk import expected_course_score, expected_loss, expected_weights
+from net_load.day_risk import expected_course_score, expected_loss, expected_weights, sampled_weights
 from net_load.metric_fit import historical_weights
 from net_load.subset_blend import calibration_moments, ratio
 
@@ -50,3 +50,10 @@ class DaySetLossTests(unittest.TestCase):
         fold["price"] = y
         near, far = y-.5, y+1.5
         self.assertAlmostEqual(ratio([calibration_moments(fold, near, far)]), .25, places=13)
+
+    def test_sampled_weights_keep_the_score_identity_on_each_finite_sample(self):
+        energy = np.arange(30, dtype=float).reshape(6, 5)+1
+        first = sampled_weights(energy, 3, draws=21, seed=204)
+        second = sampled_weights(energy, 3, draws=21, seed=204)
+        np.testing.assert_array_equal(first, second)
+        self.assertAlmostEqual(float(np.sum(first*energy)), 1, places=13)

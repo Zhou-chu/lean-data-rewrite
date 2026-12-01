@@ -11,7 +11,7 @@ import pandas as pd
 from rewrite_lab.certify import write_json
 
 from . import analog_study, bid_auxiliary, boosting_study, crossfit, metric_fit, metric_tune, recency_study
-from . import refinement, regime_study, scale_study
+from . import refinement, regime_study, scale_study, tail_tune
 from . import simplex_study, supply_study, tune, zone_study
 from .study import _frame, prediction_inputs, write_predictions
 from .supply import attach_supply, write_supply
@@ -36,6 +36,7 @@ FILES = {
     "metric_fit": "metric_fit_loss.json",
     "metric_tune": "metric_tune_loss.json",
     "target_clip": "bid_aux_loss.json",
+    "tail_tune": "tail_tune_loss.json",
 }
 BASE_BY_FAMILY = {
     "boosting": boosting_study.BASELINE, "zone": zone_study.BASELINE,
@@ -48,6 +49,7 @@ BASE_BY_FAMILY = {
     "metric_fit": metric_fit.BASE,
     "metric_tune": metric_tune.BASE,
     "target_clip": bid_auxiliary.BASE,
+    "tail_tune": tail_tune.BASE,
 }
 
 
@@ -111,6 +113,8 @@ def _predict(fit, target, recipe, threads):
         return metric_tune.predict_many(fit, target, (name,), threads)[name]
     if family == "target_clip" and name == "proxyless_clip":
         return bid_auxiliary.predict_many(fit, target, (name,), threads)[name]
+    if family == "tail_tune":
+        return tail_tune.predict_many(fit, target, (name,), threads)[name]
     raise ValueError(f"unsupported deployment family {family}")
 
 
