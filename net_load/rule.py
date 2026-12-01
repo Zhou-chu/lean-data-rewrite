@@ -18,7 +18,8 @@ class NetLoadFamily:
     binding = BINDING
     contract = "unique-key+verified-before-image;micro-MW;nullable-renewables;fixed-demand-spine"
     source_files = ("MarketPrice/NetLoad.lean", "MarketPrice/NetLoadInvariant.lean",
-                    "MarketPrice/KeyedRevision.lean", "net_load/rule.py", "net_load/expressions.py",
+                    "MarketPrice/KeyedRevision.lean", "MarketPrice/KeyedLedger.lean",
+                    "net_load/rule.py", "net_load/expressions.py",
                     "net_load/store.py")
     prompt = {
         "workload": (
@@ -53,6 +54,8 @@ class NetLoadFamily:
         "MarketPrice.NetLoad.KeyedRevision.replacement_net_correct",
         "MarketPrice.NetLoad.KeyedRevision.batch_summary_correct",
         "MarketPrice.NetLoad.KeyedRevision.batch_row_count_correct",
+        "MarketPrice.NetLoad.KeyedLedger.patch_state_correct",
+        "MarketPrice.NetLoad.KeyedLedger.ledger_correct",
     )
 
     @staticmethod
@@ -94,7 +97,7 @@ class NetLoadFamily:
         amount = candidate.amount.render(args)
         coverage = candidate.coverage.render(args)
         pred = MISSING[candidate.missing][0]
-        return f"""import MarketPrice.KeyedRevision
+        return f"""import MarketPrice.KeyedLedger
 set_option warningAsError true
 open MarketPrice.NetLoad
 open MarketPrice.NetLoad.KeyedRevision

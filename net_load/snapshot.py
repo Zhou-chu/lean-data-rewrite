@@ -7,14 +7,18 @@ import sqlite3
 from .store import NetLoadStore
 
 
-def append_last_day(sqlite_path, receipt, output, *, state_values=False):
+def demo_window(sqlite_path):
     source = Path(sqlite_path).resolve(strict=True)
     with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db:
         first, last = db.execute("SELECT min(time),max(time) FROM Demand").fetchone()
     if first is None or last is None:
         raise ValueError("demand has no keys")
     start, cutoff = (datetime.strptime(x[:10], "%Y/%m/%d") for x in (first, last))
-    end = cutoff + timedelta(days=1)
+    return source, start, cutoff, cutoff + timedelta(days=1)
+
+
+def append_last_day(sqlite_path, receipt, output, *, state_values=False):
+    source, start, cutoff, end = demo_window(sqlite_path)
     with NetLoadStore(receipt=receipt) as store:
         if store.route != "incremental":
             raise ValueError(store.reason)

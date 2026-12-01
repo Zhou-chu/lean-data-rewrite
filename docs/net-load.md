@@ -68,3 +68,11 @@ python -m net_load predict runs/train_features.parquet runs/train-net.parquet da
 完整快照也维护物理机组行数。纯 NULL 组保留正物理行数和零观测数，净负荷保持缺失。`append-last-day --state-values` 可以直接导出当期需求、可再生汇总与两个计数。旧持久表会在一个事务中从源观测重建派生摘要，保留状态版本与批次记录。`context --state-values` 提供独立静态对照。发布的证明直接组合候选生成式与机组键的旧像约束，并证明已知计数不超过物理行数。
 
 导出在同一个读事务中校验版本和构造 Parquet，并以一次文件替换发布。并发事务测试在两个 DuckDB 连接各自更新源表后触发同一版本竞争，只有一个提交。单独的回归测试确认请求已经过时的版本时，已有的文件内容不会改变。 [追加、反例与事务重放证据](physical-count-audit.json)
+
+连续修订的证明把每批旧像约束连接到前一批产生的源关系。状态只沿修订前进，证明覆盖已知值计数、出力总和和物理行数。三次完整契约提案均在第一轮通过。另一次分阶段提案重现了删除已知零值的反例和随后修订。
+
+在官方示例的真实最后一天数据上又模拟了 20 次需求改值和 20 次机组改值，覆盖 20 个时点区域键。增量状态与全量重算一致。导出后运行发布模型，79 条预测随输入改变，所有改变都落在时点本身或同日的变化率依赖范围内。此处检验特征传递和回滚，使用的是控制输入。
+
+```sh
+python -m net_load.snapshot_audit data/test_input_demo.db examples/receipts/net-load.json --context runs/demo-simulated.parquet --out runs/demo-revision-audit.json
+```
