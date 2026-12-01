@@ -25,6 +25,6 @@ def append_last_day(sqlite_path, receipt, output, *, state_values=False):
         if refreshed != store.read(reference=True, state_values=state_values):
             raise RuntimeError("appended snapshot differs from full reference")
         after = store.conn.execute("SELECT count(*) FROM observations").fetchone()[0]
-        store.export_context(output, state_values=state_values)
+        store.export_context(output, state_values=state_values, expected_version=applied.version)
     return {"route": "incremental", "version": applied.version, "appended_rows": after-before,
             "context_keys": len(refreshed), "matched_full_recompute": True}

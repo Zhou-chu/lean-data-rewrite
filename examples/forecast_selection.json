@@ -1,13 +1,13 @@
 {
-  "chosen_by_development_loss": "ramp60_smooth",
+  "chosen_by_development_loss": "subset_loss_exact",
   "chosen_recipe": {
-    "family": "refinement",
-    "variant": "ramp60_smooth"
+    "family": "metric_fit",
+    "variant": "subset_loss_exact"
   },
   "deployed_recipe": {
-    "family": "refinement",
-    "variant": "ramp60_smooth"
+    "family": "metric_fit",
+    "variant": "subset_loss_exact"
   },
-  "deployed_variant": "ramp60_smooth",
+  "deployed_variant": "subset_loss_exact",
   "schema": "lean-data-rewrite.loss-deployment/v1"
 }

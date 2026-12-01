@@ -48,6 +48,128 @@
     "differing_rows_vs_static_source": 0,
     "predictions_unchanged_from_prior_context_on_same_model": true
   },
+  "real_source_revision_benchmark": {
+    "checks_physical_unit_count": true,
+    "demand_rows": 40320,
+    "incremental_route": "compiled proof receipt with before/after aggregate",
+    "matches_at_every_revision": true,
+    "scoped_baseline": "reaggregate from authoritative observations restricted to touched keys",
+    "setup_seconds": 49.99671420000959,
+    "sizes": {
+      "1": {
+        "full": {
+          "median_seconds": 22.208809899981134,
+          "raw_seconds": [
+            16.729388699983247,
+            22.208809899981134,
+            27.41493750002701
+          ]
+        },
+        "incremental": {
+          "median_seconds": 0.08144069998525083,
+          "raw_seconds": [
+            0.08144069998525083,
+            0.09127550001721829,
+            0.06593489996157587
+          ]
+        },
+        "scoped": {
+          "median_seconds": 0.04371799994260073,
+          "raw_seconds": [
+            0.04371799994260073,
+            0.04945779999252409,
+            0.042857800028286874
+          ]
+        }
+      },
+      "1024": {
+        "full": {
+          "median_seconds": 16.926232099998742,
+          "raw_seconds": [
+            15.159306499990635,
+            18.792712600086816,
+            16.926232099998742
+          ]
+        },
+        "incremental": {
+          "median_seconds": 0.4624168999725953,
+          "raw_seconds": [
+            0.4624168999725953,
+            0.24495209997985512,
+            0.6817332999780774
+          ]
+        },
+        "scoped": {
+          "median_seconds": 0.8049144999822602,
+          "raw_seconds": [
+            0.8049144999822602,
+            0.7511385000543669,
+            1.1687049999600276
+          ]
+        }
+      },
+      "256": {
+        "full": {
+          "median_seconds": 16.5958391999593,
+          "raw_seconds": [
+            15.594022499979474,
+            17.40542780002579,
+            16.5958391999593
+          ]
+        },
+        "incremental": {
+          "median_seconds": 0.22911800001747906,
+          "raw_seconds": [
+            0.24912619998212904,
+            0.19978200003970414,
+            0.22911800001747906
+          ]
+        },
+        "scoped": {
+          "median_seconds": 0.3209146000444889,
+          "raw_seconds": [
+            0.3209146000444889,
+            0.3180150999687612,
+            0.36887869995553046
+          ]
+        }
+      },
+      "32": {
+        "full": {
+          "median_seconds": 21.246226400020532,
+          "raw_seconds": [
+            22.324801899958402,
+            17.048044300056063,
+            21.246226400020532
+          ]
+        },
+        "incremental": {
+          "median_seconds": 0.17143039999064058,
+          "raw_seconds": [
+            0.17143039999064058,
+            0.1618217999348417,
+            0.18216580001171678
+          ]
+        },
+        "scoped": {
+          "median_seconds": 0.15415170008782297,
+          "raw_seconds": [
+            0.1358847999945283,
+            0.15415170008782297,
+            0.1600099999923259
+          ]
+        }
+      }
+    },
+    "source_rows": 1563840,
+    "threads": 4,
+    "timing_scope": "resident persistent DuckDB transactions including stage, before-image validation, database mutations and summary write. Equality audit and bootstrap excluded.",
+    "transactions_per_route": 12,
+    "window": [
+      "1997-11-01T00:00:00",
+      "1997-11-29T00:00:00"
+    ]
+  },
   "receipt_proof_sha256": "52ddf7ef0337cb347ad43aef9e4b6958bd02a3bbfb73d1010b6e9d2bb628aa63",
   "stress": {
     "checked_retries": 107,

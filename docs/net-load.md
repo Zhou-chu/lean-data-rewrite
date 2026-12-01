@@ -65,4 +65,6 @@ python -m net_load predict runs/train_features.parquet runs/train-net.parquet da
 
 [进一步的损失优化计划](loss-study-plan.md)
 
-完整快照也维护物理机组行数。纯 NULL 组保留正物理行数和零观测数，净负荷保持缺失。`append-last-day --state-values` 可以直接导出当期需求、可再生汇总与两个计数。旧持久表会在一个事务中从源观测重建派生摘要，保留状态版本与批次记录。`context --state-values` 提供独立静态对照。发布的证明直接组合候选生成式与机组键的旧像约束，并证明已知计数不超过物理行数。 [追加、反例与事务重放证据](physical-count-audit.json)
+完整快照也维护物理机组行数。纯 NULL 组保留正物理行数和零观测数，净负荷保持缺失。`append-last-day --state-values` 可以直接导出当期需求、可再生汇总与两个计数。旧持久表会在一个事务中从源观测重建派生摘要，保留状态版本与批次记录。`context --state-values` 提供独立静态对照。发布的证明直接组合候选生成式与机组键的旧像约束，并证明已知计数不超过物理行数。
+
+导出在同一个读事务中校验版本和构造 Parquet，并以一次文件替换发布。并发事务测试在两个 DuckDB 连接各自更新源表后触发同一版本竞争，只有一个提交。单独的回归测试确认请求已经过时的版本时，已有的文件内容不会改变。 [追加、反例与事务重放证据](physical-count-audit.json)

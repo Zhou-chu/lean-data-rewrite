@@ -6,7 +6,7 @@ import pandas as pd
 
 from market_price.blend import REGIONS, WEIGHTS
 from market_price.models import squared_loss_weights
-from net_load.exhaustive import expected_course_score, expected_loss, expected_weights
+from net_load.day_risk import expected_course_score, expected_loss, expected_weights
 from net_load.metric_fit import historical_weights
 
 

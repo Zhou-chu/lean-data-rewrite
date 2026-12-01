@@ -10,7 +10,8 @@ import pandas as pd
 
 from rewrite_lab.certify import write_json
 
-from . import analog_study, boosting_study, crossfit, recency_study, refinement, regime_study, scale_study
+from . import analog_study, boosting_study, crossfit, metric_fit, metric_tune, recency_study
+from . import refinement, regime_study, scale_study
 from . import simplex_study, supply_study, tune, zone_study
 from .study import _frame, prediction_inputs, write_predictions
 from .supply import attach_supply, write_supply
@@ -32,6 +33,8 @@ FILES = {
     "crossfit": "crossfit_loss.json",
     "refinement": "refinement_loss.json",
     "regime": "regime_loss.json",
+    "metric_fit": "metric_fit_loss.json",
+    "metric_tune": "metric_tune_loss.json",
 }
 BASE_BY_FAMILY = {
     "boosting": boosting_study.BASELINE, "zone": zone_study.BASELINE,
@@ -41,6 +44,8 @@ BASE_BY_FAMILY = {
     "crossfit": crossfit.BASELINE,
     "refinement": refinement.BASELINE,
     "regime": regime_study.BASE,
+    "metric_fit": metric_fit.BASE,
+    "metric_tune": metric_tune.BASE,
 }
 
 
@@ -96,6 +101,10 @@ def _predict(fit, target, recipe, threads):
         return refinement.predict_many(fit, target, (name,), threads)[name]
     if family == "regime":
         return regime_study.forecast_values(fit, target, name, threads)
+    if family == "metric_fit":
+        return metric_fit.predict_many(fit, target, (name,), threads)[name]
+    if family == "metric_tune":
+        return metric_tune.predict_many(fit, target, (name,), threads)[name]
     raise ValueError(f"unsupported deployment family {family}")
 
 

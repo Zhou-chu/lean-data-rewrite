@@ -19,10 +19,10 @@ DEVELOPMENT = ("1997-03-01", "1997-05-01", "1997-07-01", "1997-09-01")
 ASSESSMENT = ("1997-10-01", "1997-11-01", "1997-12-01")
 
 
-def _fit_cat(fit, test, threads):
+def _fit_cat(fit, test, threads, *, features=DAY_FEATURES, sample_weight=None):
     from catboost import CatBoostRegressor
 
-    columns = [col for col in DAY_FEATURES if col != "region_id"] + ["region"]
+    columns = [col for col in features if col != "region_id"] + ["region"]
     values = fit[columns]
     model = CatBoostRegressor(
         loss_function="RMSE", depth=7, iterations=440, learning_rate=0.045,
@@ -30,7 +30,8 @@ def _fit_cat(fit, test, threads):
         has_time=True, allow_writing_files=False, cat_features=["region"],
         one_hot_max_size=5, used_ram_limit="3gb",
     )
-    model.fit(values, fit["price"], sample_weight=squared_loss_weights(fit))
+    weights = squared_loss_weights(fit) if sample_weight is None else sample_weight
+    model.fit(values, fit["price"], sample_weight=weights)
     return model.predict(test[columns])
 
 

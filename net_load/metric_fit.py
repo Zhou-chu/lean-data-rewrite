@@ -8,7 +8,7 @@ from market_price.blend import REGIONS
 from market_price.models import fit_tree, squared_loss_weights
 from rewrite_lab.certify import write_json
 
-from .exhaustive import _daily, expected_weights
+from .day_risk import daily_matrix, expected_weights
 from .features import CONTEXT_FEATURES
 from .study import _frame, paired_experiment_cli, prediction_inputs, write_predictions
 from .tune import HOLDOUT_DATES, LEVELS, TUNE_DATES
@@ -18,21 +18,26 @@ BASE = "ramp60_smooth"
 POLICIES = {BASE: 0, "subset_loss_exact": 1.0, "subset_loss_shrunk": .5}
 
 
-def historical_weights(fit):
+def historical_weights(fit, *, cache=None):
     region_day = fit.groupby(["day", "region"])["slot"].nunique().unstack().reindex(columns=REGIONS)
     complete_days = region_day.index[region_day.eq(288).all(axis=1)]
     regular = squared_loss_weights(fit).to_numpy()
     weights = np.full(len(fit), np.nan)
-    for days in (complete_days[:-30], complete_days[-30:]):
-        take = fit["day"].isin(days).to_numpy()
+    if cache is None:
+        cache = {}
+    for stop in range(len(complete_days), 0, -30):
+        days = complete_days[max(0, stop-30):stop]
         if len(days) < 12:
             continue
+        take = fit["day"].isin(days).to_numpy()
         subset = fit.loc[take]
-        energy = _daily(subset, subset["price"].to_numpy()**2)
-        coefficients, _ = expected_weights(energy)
-        multiplier = pd.DataFrame(coefficients, index=days, columns=REGIONS).stack()
+        key = tuple(days)
+        if key not in cache:
+            energy = daily_matrix(subset, subset["price"].to_numpy()**2)
+            coefficients, _ = expected_weights(energy)
+            cache[key] = pd.DataFrame(coefficients, index=days, columns=REGIONS).stack()
         keys = pd.MultiIndex.from_frame(subset[["day", "region"]])
-        weights[take] = multiplier.reindex(keys).to_numpy()
+        weights[take] = cache[key].reindex(keys).to_numpy()
     # Blend comparable relative weight shapes for the damped version.
     assigned = np.isfinite(weights)
     if not assigned.any():

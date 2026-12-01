@@ -5,6 +5,7 @@ from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import duckdb
 import pandas as pd
@@ -374,8 +375,10 @@ class NetLoadStore:
     def read(self, *, reference=False, state_values=False):
         return self.conn.execute(self._read_sql(reference, state_values=state_values)).fetchall()
 
-    def export_context(self, path, *, state_values=False):
-        """Write the current snapshot in the schema consumed by the forecast study."""
+    def export_context(self, path, *, state_values=False, expected_version=None):
+        """Atomically publish the feature context of one committed version."""
+        if expected_version is not None and (type(expected_version) is not int or expected_version < 0):
+            raise ValueError("expected version must be a nonnegative integer")
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         extra_fields = ""
@@ -384,15 +387,23 @@ class NetLoadStore:
                 s.demand::DECIMAL(38,0) AS demand_micro_mw,
                 s.unit_rows::BIGINT AS renewable_unit_rows
             """
-        self.conn.execute(f"""
-            COPY (
-                SELECT s.region, strftime(s.stamp, '%Y/%m/%d %H:%M:%S') AS time,
-                       s.total::DECIMAL(38,0) AS renewable_micro_mw,
-                       s.observed::BIGINT AS renewable_observed,
-                       s.net::DECIMAL(38,0) AS net_micro_mw {extra_fields}
-                FROM ({self._read_sql(state_values=state_values)}) AS s
-            ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)
-        """, [str(path)])
+        with TemporaryDirectory(prefix=".net-context-", dir=path.parent) as scratch:
+            pending = Path(scratch) / "snapshot.parquet"
+            with self._transaction():
+                version = self.version
+                if expected_version is not None and version != expected_version:
+                    raise ValueError("stale version for feature export")
+                self.conn.execute(f"""
+                    COPY (
+                        SELECT s.region, strftime(s.stamp, '%Y/%m/%d %H:%M:%S') AS time,
+                               s.total::DECIMAL(38,0) AS renewable_micro_mw,
+                               s.observed::BIGINT AS renewable_observed,
+                               s.net::DECIMAL(38,0) AS net_micro_mw {extra_fields}
+                        FROM ({self._read_sql(state_values=state_values)}) AS s
+                    ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)
+                """, [str(pending)])
+            pending.replace(path)
+        return version
 
     def seed_from_sqlite(self, db, start, end, *, observations_before=None):
         _validate_key(REGIONS[0], start)

@@ -1,10 +1,15 @@
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 import random
 import sqlite3
 import tempfile
+from threading import Barrier
 import unittest
+from unittest.mock import patch
+
+import duckdb
 
 from net_load.store import Change, DemandChange, Snapshot, NetLoadStore
 from net_load.rule import NetLoadFamily
@@ -182,6 +187,36 @@ class StoreTests(unittest.TestCase):
                     second.apply("outdated", 0, [Change("R1", T, "b", None, P(2))])
                 self.assertEqual(first.read(), second.read(reference=True))
 
+    def test_simultaneous_cas_cannot_commit_two_versions_from_one_preimage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "race.duckdb"
+            candidate = NetLoadFamily.parse(GOOD)
+            with (NetLoadStore(db, threads=1, _adapter_candidate=candidate) as first,
+                  NetLoadStore(db, threads=1, _adapter_candidate=candidate) as second):
+                first.set_demand([("R1", T, 10), ("R1", T2, 20)])
+                ready = Barrier(2, timeout=20)
+
+                def attempt(store, stamp, name):
+                    original = store._refresh
+
+                    def rendezvous(route):
+                        original(route)
+                        ready.wait()
+
+                    with patch.object(store, "_refresh", rendezvous):
+                        try:
+                            return store.apply(name, 0, [Change("R1", stamp, name, None, P(2))])
+                        except duckdb.TransactionException:
+                            return None
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    a = pool.submit(attempt, first, T, "one")
+                    b = pool.submit(attempt, second, T2, "two")
+                    self.assertEqual(sum(result is not None for result in (a.result(), b.result())), 1)
+                self.assertEqual(first.version, 1)
+                self.assertEqual(sum(row[-1] for row in second.read(state_values=True)), 1)
+                self.assertEqual(second.read(state_values=True), first.read(reference=True, state_values=True))
+
     def test_context_does_not_borrow_across_midnight_or_gaps(self):
         import pandas as pd
 
@@ -249,3 +284,16 @@ class StoreTests(unittest.TestCase):
                              [10., 4., 6., .5])
             self.assertEqual(result.loc[0, ["n_renewable", "n_renewable_capacity"]].tolist(), [1, 1])
             self.assertEqual(result.loc[0, ["system_demand", "system_net_demand"]].tolist(), [10., 6.])
+
+    def test_snapshot_publish_keeps_previous_file_on_stale_request(self):
+        with tempfile.TemporaryDirectory() as tmp, NetLoadStore(threads=1) as store:
+            store.set_demand([("R1", T, 10)])
+            path = Path(tmp) / "snapshot.parquet"
+            self.assertEqual(store.export_context(path, expected_version=0), 0)
+            original = path.read_bytes()
+            store.apply("newer", 0, [Change("R1", T, "issued", None, P(2))])
+            with self.assertRaisesRegex(ValueError, "stale version"):
+                store.export_context(path, expected_version=0)
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(store.export_context(path, expected_version=1), 1)
+            self.assertEqual(read_context(path)["net_micro_mw"].tolist(), [8])
