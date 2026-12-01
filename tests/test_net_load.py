@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import random
 import sqlite3
+import subprocess
+import sys
 import tempfile
 from threading import Barrier
 import unittest
@@ -255,6 +257,51 @@ class StoreTests(unittest.TestCase):
                 self.assertEqual(first.version, 1)
                 self.assertEqual(sum(row[-1] for row in second.read(state_values=True)), 1)
                 self.assertEqual(second.read(state_values=True), first.read(reference=True, state_values=True))
+
+    def test_process_exit_before_commit_and_before_acknowledgement_is_recoverable(self):
+        child = """
+import os
+import sys
+from datetime import datetime
+from net_load.store import Change, DemandChange, NetLoadStore, Snapshot
+
+path, receipt, phase = sys.argv[1:]
+stamp = datetime(1997, 1, 1)
+with NetLoadStore(path, receipt=receipt, threads=1) as store:
+    if store.route != 'incremental':
+        raise ValueError(store.reason)
+    if phase == 'before-commit':
+        refresh = store._refresh
+        def stop_after_refresh(route):
+            refresh(route)
+            os._exit(73)
+        store._refresh = stop_after_refresh
+    store.apply('interrupted', 1, [Change('R1', stamp, 'unit', Snapshot(2), Snapshot(None))],
+                demand_changes=[DemandChange('R1', stamp, 10, 20)])
+    os._exit(73)
+"""
+        receipt = Path("examples/receipts/net-load.json").resolve(strict=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "restartable.duckdb"
+            with NetLoadStore(path, receipt=receipt, threads=1) as store:
+                store.set_demand([("R1", T, 10)])
+                store.apply("first", 0, [Change("R1", T, "unit", None, P(2))])
+            for phase, expected in (("before-commit", 1), ("before-ack", 2)):
+                run = subprocess.run([sys.executable, "-c", child, str(path), str(receipt), phase],
+                                     capture_output=True, text=True)
+                self.assertEqual(run.returncode, 73, run.stderr)
+                with NetLoadStore(path, receipt=receipt, threads=1) as reopened:
+                    self.assertEqual(reopened.version, expected)
+                    state = reopened.read(state_values=True)
+                    self.assertEqual(state, reopened.read(reference=True, state_values=True))
+                    initial = ("R1", T, 2, 1, 8, 10, 1)
+                    revised = ("R1", T, None, 0, None, 20, 1)
+                    self.assertEqual(state, [initial if expected == 1 else revised])
+                    if phase == "before-ack":
+                        retry = reopened.apply("interrupted", 1, [Change("R1", T, "unit", P(2), P(None))],
+                                               demand_changes=[DemandChange("R1", T, 10, 20)])
+                        self.assertTrue(retry.replayed)
+                        self.assertEqual(retry.version, 2)
 
     def test_context_does_not_borrow_across_midnight_or_gaps(self):
         import pandas as pd
