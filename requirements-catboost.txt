@@ -1,0 +1,2 @@
+# Optional diversity experiment. Install together with requirements.txt.
+catboost==1.2.10

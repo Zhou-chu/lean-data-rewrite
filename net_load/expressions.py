@@ -44,6 +44,6 @@ MISSING = {
     "observed == 0": ("n = 0", "observed = 0", lambda total, n: n == 0),
     "observed <= 0": ("n ≤ 0", "observed <= 0", lambda total, n: n <= 0),
     "observed < 1": ("n < 1", "observed < 1", lambda total, n: n < 1),
-    "total == 0": ("s = 0", "total = 0", lambda total, n: total == 0),
+    "total == 0": ("_total = 0", "total = 0", lambda total, n: total == 0),
     "False": ("False", "FALSE", lambda total, n: False),
 }

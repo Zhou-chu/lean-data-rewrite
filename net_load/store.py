@@ -70,6 +70,15 @@ class Change:
 
 
 @dataclass(frozen=True)
+class DemandChange:
+    """Change a nullable demand value while preserving its key."""
+    region: str
+    stamp: datetime
+    before: int | None
+    after: int | None
+
+
+@dataclass(frozen=True)
 class Application:
     version: int
     replayed: bool
@@ -120,6 +129,31 @@ def patch_frame(changes):
         "new_amount": pd.array([x[6] for x in rows], dtype="Int64"),
     })
     return df, sorted(identity, key=lambda row: row[:3])
+
+
+def demand_patch_frame(changes):
+    rows = []
+    keys = set()
+    for row in changes:
+        r, t, before, after = row.region, row.stamp, row.before, row.after
+        _validate_key(r, t)
+        _validate_amount(before)
+        _validate_amount(after)
+        key = (r, t)
+        if key in keys:
+            raise ValueError("duplicate demand key in batch")
+        keys.add(key)
+        rows.append((r, t, before, after))
+    if not rows:
+        return None, []
+    frame = pd.DataFrame({
+        "region": pd.array([x[0] for x in rows], dtype="string"),
+        "stamp": pd.to_datetime([x[1] for x in rows]),
+        "before": pd.array([x[2] for x in rows], dtype="Int64"),
+        "after": pd.array([x[3] for x in rows], dtype="Int64"),
+    })
+    canonical = sorted((r, t.isoformat(), before, after) for r, t, before, after in rows)
+    return frame, canonical
 
 
 class NetLoadStore:
@@ -229,18 +263,24 @@ class NetLoadStore:
           {cleanup}
         """)
 
-    def apply(self, batch_id, expected_version, changes):
-        return self._apply(batch_id, expected_version, changes, self.route)
+    def apply(self, batch_id, expected_version, changes, *, demand_changes=()):
+        return self._apply(batch_id, expected_version, changes, self.route, demand_changes)
 
-    def _apply(self, batch_id, expected_version, changes, route):
+    def _apply(self, batch_id, expected_version, changes, route, demand_changes=()):
         if not isinstance(batch_id, str) or not 0 < len(batch_id) <= 128:
             raise ValueError("batch id must be a nonempty short string")
         if type(expected_version) is not int or expected_version < 0:
             raise ValueError("expected version must be a nonnegative integer")
         df, canonical = patch_frame(changes)
-        digest = hashlib.sha256(json.dumps([expected_version, canonical]).encode()).hexdigest()
+        demand_frame, demand_id = demand_patch_frame(demand_changes)
+        identity = [expected_version, canonical]
+        if demand_id:
+            identity.append(demand_id)
+        digest = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
         self.conn.register("patch", df)
         try:
+            if demand_frame is not None:
+                self.conn.register("demand_patch", demand_frame)
             with self._transaction():
                 prior = self.conn.execute("SELECT digest, version FROM batch_log WHERE id = ?",
                                           [batch_id]).fetchone()
@@ -250,6 +290,8 @@ class NetLoadStore:
                     return Application(prior[1], True)
                 if self.version != expected_version:
                     raise ValueError("stale version")
+                if demand_frame is not None:
+                    self._apply_demand_patch()
                 if self.conn.execute("""
                     SELECT 1 FROM patch p LEFT JOIN demand d USING(region, stamp)
                     LEFT JOIN observations o USING(region, stamp, unit)
@@ -271,13 +313,27 @@ class NetLoadStore:
                     INSERT INTO observations
                     SELECT region, stamp, unit, new_amount FROM patch WHERE NOT had_before AND has_after
                 """)
-                self._refresh(route)
+                if canonical:
+                    self._refresh(route)
                 version = expected_version + 1
                 self.conn.execute("UPDATE state_version SET version = ?", [version])
                 self.conn.execute("INSERT INTO batch_log VALUES (?, ?, ?)", [batch_id, digest, version])
                 return Application(version, False)
         finally:
             self.conn.unregister("patch")
+            if demand_frame is not None:
+                self.conn.unregister("demand_patch")
+
+    def _apply_demand_patch(self):
+        if self.conn.execute("""
+            SELECT 1 FROM demand_patch p LEFT JOIN demand d USING(region, stamp)
+            WHERE d.region IS NULL OR p.before IS DISTINCT FROM d.amount LIMIT 1
+        """).fetchone():
+            raise ValueError("demand before image differs from stored snapshot")
+        self.conn.execute("""
+            UPDATE demand AS d SET amount = p.after
+            FROM demand_patch p WHERE d.region=p.region AND d.stamp=p.stamp
+        """)
 
     def _read_sql(self, reference=False):
         # SQL evaluates the accepted predicate against integral state, including the absent group.
@@ -374,10 +430,16 @@ def replay_adapter(candidate):
         [Change("R1", stamp, "a", s(-9), None), Change("R1", stamp, "b", s(9), None)],
         [],
     ]
+    demand_changes = [
+        [],
+        [DemandChange("R1", stamp, 10, 15)],
+        [DemandChange("R1", stamp, 15, None)],
+        [DemandChange("R1", stamp, None, 0)],
+    ]
     with NetLoadStore(threads=1, _adapter_candidate=candidate) as store:
         store.set_demand([("R1", stamp, 10), ("R1", empty, 10), ("R2", stamp, None)])
-        for i, rows in enumerate(changes):
-            store.apply(str(i), i, rows)
+        for i, (rows, demands) in enumerate(zip(changes, demand_changes)):
+            store.apply(str(i), i, rows, demand_changes=demands)
             if store.read() != store.read(reference=True):
                 raise ValueError(f"DuckDB adapter differs from recomputation at batch {i}")
     return len(changes) * 3

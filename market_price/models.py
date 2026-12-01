@@ -25,12 +25,25 @@ class CalendarMean:
         return np.where(np.isfinite(known), known, regional)
 
 
-def fit_tree(frame, features=FEATURES, *, threads=4, options=None):
-    by_region = frame.groupby("region")["price"].apply(lambda y: np.dot(y, y))
+def squared_loss_weights(frame, observation_weights=None):
+    """Row weights are proportional to the course weight divided by regional label energy."""
+    if observation_weights is None:
+        by_region = frame.groupby("region")["price"].apply(lambda y: np.dot(y, y))
+    else:
+        multipliers = np.asarray(observation_weights, dtype=float)
+        if multipliers.shape != (len(frame),) or not np.isfinite(multipliers).all() or (multipliers <= 0).any():
+            raise ValueError("observation weights must be positive and aligned to rows")
+        by_region = (frame["price"]**2 * multipliers).groupby(frame["region"]).sum()
     weights = frame["region"].map({r: float(WEIGHTS[r]) / e for r, e in by_region.items() if e > 0})
+    if observation_weights is not None:
+        weights = weights * multipliers
     if not np.isfinite(weights).all() or (weights <= 0).any():
         raise ValueError("training requires positive price energy for observed regions")
-    weights = weights / weights.mean()
+    return weights / weights.mean()
+
+
+def fit_tree(frame, features=FEATURES, *, threads=4, options=None, observation_weights=None):
+    weights = squared_loss_weights(frame, observation_weights)
     defaults = dict(
         n_estimators=240, learning_rate=0.05, num_leaves=31, min_child_samples=50,
         random_state=42, deterministic=True, force_col_wise=True, n_jobs=threads,

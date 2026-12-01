@@ -1,0 +1,136 @@
+"""Freeze one deployment using the same course loss and date draws across studies."""
+import argparse
+import json
+from pathlib import Path
+import tempfile
+
+import pandas as pd
+
+from rewrite_lab.certify import write_json
+
+from . import boosting_study, recency_study, scale_study, supply_study, tune, zone_study
+from .study import _frame, prediction_inputs, write_predictions
+from .supply import attach_supply, write_supply
+from .window_risk import compare_validation_windows
+
+BASELINE = "net_shape_120d"
+DEVELOPMENT = ("1997-03-01", "1997-05-01", "1997-07-01", "1997-09-01")
+ASSESSMENT = ("1997-10-01", "1997-11-01", "1997-12-01")
+SCHEMA = "lean-data-rewrite.loss-deployment/v1"
+FILES = {
+    "boosting": "boosting_loss.json",
+    "zone": "zone_loss.json",
+    "recency": "recency_loss.json",
+    "scale": "scale_loss.json",
+    "supply": "supply_loss.json",
+    "tuned": "net_tuning_result.json",
+}
+BASE_BY_FAMILY = {
+    "boosting": boosting_study.BASELINE, "zone": zone_study.BASELINE,
+    "recency": recency_study.BASE, "scale": scale_study.BASELINE, "supply": supply_study.CONTROL,
+}
+
+
+def _read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def proposal_recipes(report_dir, *, include_supply=False):
+    """Consume development selections and modeling parameters only."""
+    out = {BASELINE: {"family": "baseline", "variant": recency_study.BASE}}
+    fields = ("configs", "chosen_model", "calibration_pair", "chosen_policy", "deploy_calibrated_pair")
+    for family, filename in FILES.items():
+        path = report_dir / filename
+        if (family == "supply" and not include_supply) or not path.is_file():
+            continue
+        report = _read(path)
+        if family == "tuned":
+            out[family] = {"family": family, "selection": {field: report[field] for field in fields}}
+        else:
+            name = report["chosen_by_development_loss"]
+            if name != BASE_BY_FAMILY[family]:
+                out[family] = {"family": family, "variant": name}
+    return out
+
+
+def _predict(fit, target, recipe, threads):
+    family = recipe["family"]
+    if family == "tuned":
+        return tune.forecast_values(fit, target, recipe["selection"], threads)
+    name = recipe["variant"]
+    if family in ("baseline", "recency"):
+        return recency_study._predict(fit, target, name, threads)
+    if family == "boosting":
+        return boosting_study._forecasts(fit, target, (name,), threads)[name]
+    if family == "zone":
+        end = fit["day"].max() + pd.Timedelta(days=1)
+        return zone_study._forecasts(fit, target, end, (name,), threads)[name]
+    if family == "scale":
+        return scale_study._predict(fit, target, name, threads)
+    if family == "supply":
+        return supply_study._model(fit, target, name, threads)
+    raise ValueError(f"unsupported deployment family {family}")
+
+
+def select(args):
+    recipes = proposal_recipes(args.reports, include_supply=args.supply_context is not None)
+    base = _frame(args.train_features, args.train_context)
+    if "supply" in recipes:
+        base = attach_supply(base, args.supply_context)
+    frame = base.dropna(subset=["price"])
+    evaluation = compare_validation_windows(
+        frame, lambda fit, target, name, threads: _predict(fit, target, recipes[name], threads),
+        BASELINE, tuple(recipes), DEVELOPMENT, ASSESSMENT, args.threads,
+    )
+    chosen = evaluation["chosen_by_development_loss"]
+    write_json(args.out, {"schema": SCHEMA, "chosen_recipe": recipes[chosen], "recipes": recipes,
+                          "objective": "mean course loss for paired 12-day subsets on development months",
+                          **evaluation})
+
+
+def serve(args):
+    selection = _read(args.selection)
+    if selection.get("schema") != SCHEMA:
+        raise ValueError("unsupported deployment plan")
+    recipe = selection["chosen_recipe"]
+    train, target = prediction_inputs(args)
+    if recipe["family"] == "supply":
+        if args.supply_context is None:
+            raise ValueError("selected supply model requires --supply-context")
+        full = _frame(args.train_features, args.train_context)
+        train = attach_supply(full, args.supply_context).dropna(subset=["price"])
+        if args.train_before:
+            train = train[train["day"].lt(pd.Timestamp(args.train_before))]
+        with tempfile.TemporaryDirectory(prefix="deployment-supply-") as scratch:
+            issued = Path(scratch) / "test.parquet"
+            write_supply(args.test_db, issued)
+            target = attach_supply(target, issued)
+    write_predictions(args, target, _predict(train, target, recipe, args.threads),
+                      selection["chosen_by_development_loss"])
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="python -m net_load.deployment")
+    subs = parser.add_subparsers(dest="action", required=True)
+    choose = subs.add_parser("select")
+    serve_model = subs.add_parser("predict")
+    for action in (choose, serve_model):
+        action.add_argument("train_features", type=Path)
+        action.add_argument("train_context", type=Path)
+        action.add_argument("--supply-context", type=Path)
+        action.add_argument("--threads", type=int, default=4)
+        action.add_argument("--out", type=Path, required=True)
+    choose.add_argument("--reports", type=Path, required=True)
+    serve_model.add_argument("test_db", type=Path)
+    serve_model.add_argument("--selection", type=Path, required=True)
+    serve_model.add_argument("--test-context", type=Path)
+    serve_model.add_argument("--train-before")
+    serve_model.add_argument("--template", type=Path)
+    args = parser.parse_args()
+    if args.threads < 1:
+        parser.error("--threads must be positive")
+    (select if args.action == "select" else serve)(args)
+
+
+if __name__ == "__main__":
+    main()

@@ -138,7 +138,11 @@ def search(family: RuleFamily, propose, max_attempts, *, profile=None, on_attemp
         request = {"binding": family.binding, "interface": family.prompt, "history": history}
         if profile is not None:
             request["measured_workload"] = profile
-        candidate_obj = propose(request)
+        try:
+            candidate_obj = propose(request)
+        except (subprocess.TimeoutExpired, OSError, ValueError) as exc:
+            record({"result": "proposer_failed", "reason": str(exc)[-600:]})
+            continue
         if candidate_obj is None:
             break
         try:

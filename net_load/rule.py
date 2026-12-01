@@ -17,7 +17,7 @@ class Candidate:
 class NetLoadFamily:
     binding = BINDING
     contract = "unique-key+verified-before-image;micro-MW;nullable-renewables;fixed-demand-spine"
-    source_files = ("MarketPrice/NetLoad.lean", "net_load/rule.py",
+    source_files = ("MarketPrice/NetLoad.lean", "MarketPrice/NetLoadInvariant.lean", "net_load/rule.py",
                     "net_load/expressions.py", "net_load/store.py")
     prompt = {
         "workload": (
@@ -44,6 +44,8 @@ class NetLoadFamily:
         "candidate_update", "candidate_missing", "candidate_transaction",
         "MarketPrice.NetLoad.revisions_correct", "MarketPrice.NetLoad.keyed_correct",
         "MarketPrice.NetLoad.sum_append",
+        "MarketPrice.NetLoad.summary_perm", "MarketPrice.NetLoad.ledger_correct",
+        "MarketPrice.NetLoad.demand_shift",
     )
 
     @staticmethod
@@ -85,8 +87,7 @@ class NetLoadFamily:
         amount = candidate.amount.render(args)
         coverage = candidate.coverage.render(args)
         pred = MISSING[candidate.missing][0]
-        pred = f"({pred} ∧ s = s)"
-        return f"""import MarketPrice.NetLoad
+        return f"""import MarketPrice.NetLoadInvariant
 set_option warningAsError true
 open MarketPrice.NetLoad
 
@@ -95,9 +96,9 @@ theorem candidate_update (state old new : Int) :
     {coverage} = state - old + new := by
   constructor <;> omega
 
-theorem candidate_missing (s n : Int) (_nonneg : 0 ≤ n) :
+theorem candidate_missing (_total n : Int) (_nonneg : 0 ≤ n) :
     {pred} ↔ n = 0 := by
-  simp only [and_true] <;> omega
+  omega
 
 def candidateStep (prev oldVal newVal : State) : State :=
   ⟨(fun state old new => {amount}) prev.total oldVal.total newVal.total,
@@ -105,7 +106,9 @@ def candidateStep (prev oldVal newVal : State) : State :=
 
 theorem candidate_transaction (prev : State) (oldVal newVal : State) :
     candidateStep prev oldVal newVal = delta prev oldVal newVal := by
-  simp only [candidateStep, delta] <;> congr 1 <;> omega
+  unfold candidateStep delta
+  exact congr (congrArg State.mk (candidate_update prev.total oldVal.total newVal.total).1)
+    (candidate_update prev.observed oldVal.observed newVal.observed).2
 
 """ + "\n".join(f"#print axioms {name}" for name in cls.theorems) + "\n"
 

@@ -1,4 +1,5 @@
 import MarketPrice.Blend
+import MarketPrice.SupplyShape
 
 set_option warningAsError true
 
@@ -18,6 +19,31 @@ def common {Decision : Type} (choice : Decision) :
     List (Term Decision × Decision) → Int
   | [] => 0
   | (r, _) :: rows => r.weight * r.loss choice + common choice rows
+
+/-- Clearing denominators lets a regional scaling factor be assigned to every row.
+    This is the exact objective represented by per-row weights in the trainer. -/
+theorem row_weights_reassociate (weight : Int) (squaredErrors : List Int) :
+    (squaredErrors.map (weight * ·)).sum = weight * squaredErrors.sum := by
+  induction squaredErrors with
+  | nil => simp
+  | cons x xs ih => simp [ih, Int.mul_add]
+
+theorem energy_scale (scale : Int) (values : List Int) :
+    SupplyShape.energy (values.map (scale * ·)) =
+      scale * scale * SupplyShape.energy values := by
+  induction values with
+  | nil => simp [SupplyShape.energy]
+  | cons v tail ih =>
+    simp only [List.map_cons, SupplyShape.energy, ih]
+    grind
+
+/-- Scaling prices and residuals by the same constant preserves normalized regional loss
+    when both denominators are positive. This statement clears those denominators. -/
+theorem normalizing_target_preserves_loss (scale : Int) (labels errors : List Int) :
+    SupplyShape.energy (errors.map (scale * ·)) * SupplyShape.energy labels =
+      SupplyShape.energy errors * SupplyShape.energy (labels.map (scale * ·)) := by
+  simp only [energy_scale]
+  grind
 
 theorem dominates_common {Decision : Type} (choice : Decision)
     (rows : List (Term Decision × Decision))
@@ -41,6 +67,8 @@ theorem penalized_quadratic (a b c penalty k grid anchor : Int) :
       2 * penalty * anchor * k + c * grid * grid + penalty * anchor * anchor := by
   grind
 
+#print axioms row_weights_reassociate
+#print axioms normalizing_target_preserves_loss
 #print axioms dominates_common
 #print axioms penalized_quadratic
 

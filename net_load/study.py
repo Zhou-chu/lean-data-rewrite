@@ -1,4 +1,5 @@
 """Plan-locked comparison under the course normalized squared-error loss."""
+import argparse
 import json
 from pathlib import Path
 import tempfile
@@ -37,15 +38,16 @@ def _frame(features, context):
     return joined.sort_values(["time", "region"], ignore_index=True)
 
 
-def _held(frame, date):
+def _held(frame, date, *, sample_days=12):
     end = date + pd.Timedelta(days=28)
     window = frame[frame["day"].ge(date) & frame["day"].lt(end)]
     eligible = window.groupby(["day", "region"], sort=True)["slot"].nunique().unstack()
     eligible = eligible.reindex(columns=REGIONS).eq(288).all(axis=1)
     complete = eligible[eligible].index
-    if len(complete) < 12:
-        raise ValueError(f"need 12 complete observed days at {date.date()}")
-    sample = complete[np.random.default_rng(42).choice(len(complete), 12, replace=False)]
+    if sample_days is not None and len(complete) < sample_days:
+        raise ValueError(f"need {sample_days} complete observed days at {date.date()}")
+    sample = (complete if sample_days is None else
+              complete[np.random.default_rng(42).choice(len(complete), sample_days, replace=False)])
     return window[window["day"].isin(sample)].reset_index(drop=True)
 
 
@@ -145,3 +147,25 @@ def predict(args):
         raise ValueError("unsupported model selection")
     train, output = prediction_inputs(args)
     write_predictions(args, output, _fit_predictions(train, output, (selection,))[selection], selection)
+
+
+def paired_experiment_cli(module, study, forecast):
+    """Shared inputs for the controlled paired-loss studies."""
+    parser = argparse.ArgumentParser(prog=f"python -m {module}")
+    sub = parser.add_subparsers(dest="action", required=True)
+    for mode in ("loss-study", "predict"):
+        action = sub.add_parser(mode)
+        action.add_argument("train_features", type=Path)
+        action.add_argument("train_context", type=Path)
+        action.add_argument("--threads", type=int, default=2)
+        action.add_argument("--out", type=Path, required=True)
+    prediction = sub.choices["predict"]
+    prediction.add_argument("test_db", type=Path)
+    prediction.add_argument("--selection", type=Path, required=True)
+    prediction.add_argument("--train-before")
+    prediction.add_argument("--template", type=Path)
+    prediction.add_argument("--test-context", type=Path)
+    args = parser.parse_args()
+    if args.threads < 1:
+        parser.error("--threads must be positive")
+    (study if args.action == "loss-study" else forecast)(args)

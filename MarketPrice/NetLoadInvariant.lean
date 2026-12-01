@@ -30,6 +30,14 @@ theorem observed_zero_is_known (demand : Int) :
     netLoad (some demand) (summary [some 0]) = some demand := by
   simp [netLoad, summary, contribution, zero, add]
 
+/-- The unchanged generation summary also suffices when only known demand changes. -/
+theorem demand_shift (prior revised : Int) (state : State) :
+    netLoad (some revised) state =
+      (netLoad (some prior) state).map (· + (revised - prior)) := by
+  by_cases noCapacity : state.observed = 0
+  · simp [netLoad, noCapacity]
+  · simp [netLoad, noCapacity] <;> omega
+
 /-- A composable sequence whose before-image decomposition is part of its witness. -/
 inductive Ledger : List (Option Int) → List (Option Int) → Type
   | done (rows) : Ledger rows rows
@@ -51,6 +59,7 @@ theorem ledger_correct {start result : List (Option Int)} (ledger : Ledger start
 #print axioms summary_perm
 #print axioms observed_nonnegative
 #print axioms observed_zero_is_known
+#print axioms demand_shift
 #print axioms ledger_correct
 
 end MarketPrice.NetLoad

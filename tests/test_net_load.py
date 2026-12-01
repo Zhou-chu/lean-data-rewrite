@@ -6,9 +6,10 @@ import sqlite3
 import tempfile
 import unittest
 
-from net_load.store import Change, Snapshot, NetLoadStore
+from net_load.store import Change, DemandChange, Snapshot, NetLoadStore
 from net_load.rule import NetLoadFamily
 from net_load.features import augment, read_context, write_context
+from rewrite_lab.certify import search
 
 T = datetime(1997, 1, 1, 0, 0)
 T2 = datetime(1997, 1, 1, 0, 5)
@@ -29,6 +30,23 @@ class ProposalTests(unittest.TestCase):
     def test_grammar_rejects_sql(self):
         with self.assertRaises(ValueError):
             NetLoadFamily.parse({**GOOD, "amount": "read_csv('anything')"})
+
+    def test_provider_failure_is_checkpointed_and_consumes_an_attempt(self):
+        history_seen = []
+        observed = []
+
+        def propose(request):
+            history_seen.append([x["result"] for x in request["history"]])
+            if not request["history"]:
+                raise OSError("temporary proposer failure")
+            return {**GOOD, "amount": "state + new"}
+
+        trace, receipt = search(NetLoadFamily(), propose, 2,
+                                on_attempt=lambda current: observed.append(current[-1]["result"]))
+        self.assertIsNone(receipt)
+        self.assertEqual(observed, ["proposer_failed", "counterexample"])
+        self.assertEqual(history_seen, [[], ["proposer_failed"]])
+        self.assertEqual(len(trace), 2)
 
 
 class StoreTests(unittest.TestCase):
@@ -73,6 +91,32 @@ class StoreTests(unittest.TestCase):
                 self.assertEqual(reopened.version, 1)
                 self.assertEqual(reopened.read()[0][3:], (1, 9))
 
+    def test_joint_demand_and_renewable_revision_is_atomic(self):
+        proof = Path("runs/net-load/receipt.json")
+        if not proof.exists():
+            self.skipTest("build the net-load receipt to run both routes")
+        with NetLoadStore(receipt=proof) as store:
+            self.assertEqual(store.route, "incremental")
+            store.set_demand([("R1", T, 10), ("R1", T2, None)])
+            change = Change("R1", T, "a", None, P(4))
+            with self.assertRaisesRegex(ValueError, "demand before image"):
+                store.apply("mixed", 0, [change], demand_changes=[DemandChange("R1", T, 40, 20)])
+            self.assertEqual(store.version, 0)
+            self.assertEqual(store.read()[0][3:], (0, None))
+            store.apply("mixed", 0, [change], demand_changes=[DemandChange("R1", T, 10, 20)])
+            self.assertEqual(store.read()[0][3:], (1, 16))
+            self.assertEqual(store.read(), store.read(reference=True))
+            with self.assertRaisesRegex(ValueError, "before image"):
+                store.apply("bad-unit", 1, [Change("R1", T, "a", P(9), P(8))],
+                            demand_changes=[DemandChange("R1", T, 20, 99)])
+            self.assertEqual(store.version, 1)
+            self.assertEqual(store.read()[0][3:], (1, 16))
+            patched = [DemandChange("R1", T, 20, None), DemandChange("R1", T2, None, 0)]
+            store.apply("demand-only", 1, [], demand_changes=patched)
+            self.assertEqual(store.read()[0][3:], (1, None))
+            self.assertTrue(store.apply("demand-only", 1, [],
+                                       demand_changes=patched[::-1]).replayed)
+
     def test_seeded_multikey_revision_stress_and_snapshot_export(self):
         proof = Path("runs/net-load/receipt.json")
         if not proof.exists():
@@ -99,6 +143,17 @@ class StoreTests(unittest.TestCase):
             exported = read_context(path)
             self.assertEqual(len(exported), len(demand))
             self.assertEqual(list(exported["renewable_observed"]), [x[3] for x in store.read()])
+
+    def test_stale_second_connection_cannot_overwrite_new_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "two-handles.duckdb"
+            with NetLoadStore(db, threads=1) as first, NetLoadStore(db, threads=1) as second:
+                first.set_demand([("R1", T, 10)])
+                self.assertEqual(second.version, 0)
+                first.apply("latest", 0, [Change("R1", T, "a", None, P(1))])
+                with self.assertRaisesRegex(ValueError, "stale"):
+                    second.apply("outdated", 0, [Change("R1", T, "b", None, P(2))])
+                self.assertEqual(first.read(), second.read(reference=True))
 
     def test_context_does_not_borrow_across_midnight_or_gaps(self):
         import pandas as pd

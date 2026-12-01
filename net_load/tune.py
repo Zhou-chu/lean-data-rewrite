@@ -157,21 +157,17 @@ def go(args):
                           "assessment": holdout})
 
 
-def forecast(args):
-    report = json.loads(args.selection.read_text(encoding="utf-8"))
+def forecast_values(train, output, report, threads):
     if report.get("configs") != configurations():
         raise ValueError("forecast selection differs from the current fixed model configurations")
-    train, output = prediction_inputs(args)
     if not report["deploy_calibrated_pair"]:
         key = report["chosen_model"]
-        pred = _predictions(train, output, report["configs"][key], args.threads)
-        write_predictions(args, output, pred, key)
-        return
+        return _predictions(train, output, report["configs"][key], threads)
     end = train["day"].max() + pd.Timedelta(days=1)
     split = end - pd.Timedelta(days=28)
     fit, calibration = train[train["day"].lt(split)], train[train["day"].ge(split)]
     rows = pd.concat([calibration, output], ignore_index=True)
-    left, right = [_predictions(fit, rows, report["configs"][key], args.threads)
+    left, right = [_predictions(fit, rows, report["configs"][key], threads)
                    for key in report["calibration_pair"]]
     n = len(calibration)
     lattice = lattice_rows(calibration["region"], calibration["price"], left[:n], right[:n])
@@ -179,7 +175,14 @@ def forecast(args):
     anchor, choices = regional_weights(lattice, GRID, REGULARIZATION.get(policy, Fraction(0)))
     weights = (anchor / GRID if policy == "global" else
                output["region"].map(choices).to_numpy() / GRID)
-    write_predictions(args, output, left[n:] + weights * (right[n:] - left[n:]), policy)
+    return left[n:] + weights * (right[n:] - left[n:])
+
+
+def forecast(args):
+    report = json.loads(args.selection.read_text(encoding="utf-8"))
+    train, output = prediction_inputs(args)
+    label = report["chosen_policy"] if report["deploy_calibrated_pair"] else report["chosen_model"]
+    write_predictions(args, output, forecast_values(train, output, report, args.threads), label)
 
 
 def main():
