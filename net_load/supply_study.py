@@ -57,6 +57,8 @@ def forecast(args):
         raise ValueError("selection is not a known supply-shape model")
     train, target = prediction_inputs(args)
     if selection == CANDIDATE:
+        if args.coherent_context:
+            raise ValueError("revised unit concentration requires its own supply context")
         # The labeled training frame may have been cut to precede an historical demo.
         # Join before the cut so both key sets can be checked exactly.
         base = _frame(args.train_features, args.train_context)
@@ -89,6 +91,7 @@ def main():
     predict.add_argument("--train-before")
     predict.add_argument("--template", type=Path)
     predict.add_argument("--test-context", type=Path)
+    predict.add_argument("--coherent-context", action="store_true")
     args = parser.parse_args()
     if args.action == "context":
         write_supply(args.db, args.out)

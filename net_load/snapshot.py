@@ -7,7 +7,7 @@ import sqlite3
 from .store import NetLoadStore
 
 
-def append_last_day(sqlite_path, receipt, output):
+def append_last_day(sqlite_path, receipt, output, *, state_values=False):
     source = Path(sqlite_path).resolve(strict=True)
     with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db:
         first, last = db.execute("SELECT min(time),max(time) FROM Demand").fetchone()
@@ -25,6 +25,6 @@ def append_last_day(sqlite_path, receipt, output):
         if refreshed != store.read(reference=True):
             raise RuntimeError("appended snapshot differs from full reference")
         after = store.conn.execute("SELECT count(*) FROM observations").fetchone()[0]
-        store.export_context(output)
+        store.export_context(output, state_values=state_values)
     return {"route": "incremental", "version": applied.version, "appended_rows": after-before,
             "context_keys": len(refreshed), "matched_full_recompute": True}

@@ -201,3 +201,23 @@ class StoreTests(unittest.TestCase):
             self.assertTrue(first.equals(second))
             self.assertEqual(int(first.iloc[0]["net_micro_mw"]), 11_100_000)
             self.assertEqual(first["net_micro_mw"].isna().tolist(), [False, True, True])
+
+    def test_corrected_snapshot_replaces_base_overlapping_features(self):
+        import pandas as pd
+
+        with tempfile.TemporaryDirectory() as tmp, NetLoadStore(threads=1) as store:
+            store.set_demand([("R1", T, 20_000_000)])
+            store.apply("corrected", 0, [Change("R1", T, "g", None, P(4_000_000))],
+                        demand_changes=[DemandChange("R1", T, 20_000_000, 10_000_000)])
+            exported = Path(tmp) / "revised.parquet"
+            store.export_context(exported, state_values=True)
+            frame = pd.DataFrame({
+                "region": ["R1"], "time": ["1997/01/01 00:00:00"], "day": [pd.Timestamp(T)],
+                "slot": [0], "demand": [20.0], "wind_proxy": [0.0], "net_demand": [20.0],
+                "n_renewable": [0], "firm_capacity": [12.0],
+            })
+            result = augment(frame, read_context(exported, authoritative=True), authoritative=True)
+            self.assertEqual(result.loc[0, ["demand", "wind_proxy", "net_demand", "net_load_ratio"]].tolist(),
+                             [10., 4., 6., .5])
+            self.assertEqual(result.loc[0, ["n_renewable", "n_renewable_capacity"]].tolist(), [1, 1])
+            self.assertEqual(result.loc[0, ["system_demand", "system_net_demand"]].tolist(), [10., 6.])

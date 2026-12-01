@@ -1,0 +1,57 @@
+{
+  "adapter_cases": 690,
+  "axioms": {
+    "MarketPrice.collect_append": [
+      "propext"
+    ],
+    "MarketPrice.completed_square": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "MarketPrice.expanded_eq_direct": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "MarketPrice.merge_assoc": [
+      "propext"
+    ],
+    "MarketPrice.merge_comm": [
+      "propext"
+    ],
+    "MarketPrice.objective_order_iff_distance": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "adapter_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "candidate_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ]
+  },
+  "binding": "market-price.integer-residual-v1",
+  "candidate": {
+    "dd": 1,
+    "rd": -2,
+    "rr": 1
+  },
+  "contract": "python-int;decimal-scale-1000000;fixed-regions-v1;positive-fold-energy",
+  "lean_version": "4.28.0",
+  "proof_sha256": "a2ad2f453afada8abf5d23b647af46b1293343cc87f617ca9ae06362a7b1f4ff",
+  "proof_source": "import MarketPrice.Blend\nset_option warningAsError true\n\ntheorem candidate_eq (r d k g : Int) :\n    (g * r - k * d) * (g * r - k * d) =\n      (1) * g * g * r * r + (-2) * g * k * r * d + (1) * k * k * d * d := by\n  grind\n\ntheorem adapter_eq (s : MarketPrice.Moments) (k g : Int) :\n    (1) * g * g * s.rr + (-2) * g * k * s.rd + (1) * k * k * s.dd =\n      MarketPrice.expanded s k g := by\n  simp only [MarketPrice.expanded]\n  grind\n\n#print axioms candidate_eq\n#print axioms adapter_eq\n#print axioms MarketPrice.collect_append\n#print axioms MarketPrice.merge_assoc\n#print axioms MarketPrice.merge_comm\n#print axioms MarketPrice.expanded_eq_direct\n#print axioms MarketPrice.completed_square\n#print axioms MarketPrice.objective_order_iff_distance\n",
+  "schema": "lean-data-rewrite.receipt/v1",
+  "source_sha256": {
+    "MarketPrice/Blend.lean": "6ca2677cab131d9343390db4e4cf2cbb2b746a533b9173f9aa3fcd2147cde72a",
+    "market_price/blend.py": "bd70e7111e2e3f37ea74274f2720fdd1868eb46752b0e4d81b218f02983c1d83",
+    "market_price/dispatch.py": "23726b884a3a3a4c7a0be1103601dd8ea20150a18813a8bbd90a5895b36eba26",
+    "market_price/models.py": "518bc77366f4c5e9aab299d24dd4ce8a03cf049838770a3092b23dd6dc526173",
+    "market_price/rule.py": "88d4a281707f51b31bceee535559199e635842681edbc6f37343953a70ad6eac"
+  }
+}

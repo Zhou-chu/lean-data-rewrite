@@ -58,13 +58,21 @@ def profile(frame, predictions, baseline, *, draws=256, seed=902):
 
 
 def compare_validation_windows(frame, predict, baseline, names, development, assessment, threads):
+    def predict_many(train, target, candidates, worker_count):
+        return {key: predict(train, target, key, worker_count) for key in candidates}
+
+    return compare_paired_forecasts(frame, predict_many, baseline, names,
+                                    development, assessment, threads)
+
+
+def compare_paired_forecasts(frame, predict_many, baseline, names, development, assessment, threads):
     def evaluate(dates, candidates):
         result = {}
         for date in dates:
             cutoff = pd.Timestamp(date)
             train = frame[frame["day"].lt(cutoff)]
             complete = _held(frame, cutoff, sample_days=None)
-            predictions = {key: predict(train, complete, key, threads) for key in candidates}
+            predictions = predict_many(train, complete, candidates, threads)
             subsets = profile(complete, predictions, baseline, seed=int(date.replace("-", "")))
             fixed = _held(frame, cutoff)
             retain = complete["day"].isin(fixed["day"]).to_numpy()

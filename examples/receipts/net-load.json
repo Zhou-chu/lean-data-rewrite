@@ -1,0 +1,69 @@
+{
+  "adapter_cases": 12,
+  "axioms": {
+    "MarketPrice.NetLoad.KeyedRevision.batch_summary_correct": [
+      "Quot.sound",
+      "propext"
+    ],
+    "MarketPrice.NetLoad.KeyedRevision.matching_replace": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "MarketPrice.NetLoad.KeyedRevision.replacement_net_correct": [
+      "Quot.sound",
+      "propext"
+    ],
+    "MarketPrice.NetLoad.demand_shift": [
+      "Quot.sound",
+      "propext"
+    ],
+    "MarketPrice.NetLoad.keyed_correct": [
+      "propext"
+    ],
+    "MarketPrice.NetLoad.ledger_correct": [
+      "propext"
+    ],
+    "MarketPrice.NetLoad.revisions_correct": [
+      "propext"
+    ],
+    "MarketPrice.NetLoad.sum_append": [
+      "propext"
+    ],
+    "MarketPrice.NetLoad.summary_perm": [
+      "propext"
+    ],
+    "candidate_missing": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "candidate_transaction": [
+      "Quot.sound",
+      "propext"
+    ],
+    "candidate_update": [
+      "Quot.sound",
+      "propext"
+    ]
+  },
+  "binding": "net-load.revision-v1",
+  "candidate": {
+    "amount": "state - old + new",
+    "coverage": "state - old + new",
+    "missing": "observed == 0"
+  },
+  "contract": "unique-key+verified-before-image;micro-MW;nullable-renewables;fixed-demand-spine",
+  "lean_version": "4.28.0",
+  "proof_sha256": "4c09bcc66b7ec06083cdef7680b105368165fe8727b1930b4370907bf2e7a617",
+  "proof_source": "import MarketPrice.KeyedRevision\nset_option warningAsError true\nopen MarketPrice.NetLoad\n\ntheorem candidate_update (state old new : Int) :\n    ((state - old) + new) = state - old + new ∧\n    ((state - old) + new) = state - old + new := by\n  constructor <;> omega\n\ntheorem candidate_missing (_total n : Int) (_nonneg : 0 ≤ n) :\n    n = 0 ↔ n = 0 := by\n  omega\n\ndef candidateStep (prev oldVal newVal : State) : State :=\n  ⟨(fun state old new => ((state - old) + new)) prev.total oldVal.total newVal.total,\n   (fun state old new => ((state - old) + new)) prev.observed oldVal.observed newVal.observed⟩\n\ntheorem candidate_transaction (prev : State) (oldVal newVal : State) :\n    candidateStep prev oldVal newVal = delta prev oldVal newVal := by\n  unfold candidateStep delta\n  exact congr (congrArg State.mk (candidate_update prev.total oldVal.total newVal.total).1)\n    (candidate_update prev.observed oldVal.observed newVal.observed).2\n\n#print axioms candidate_update\n#print axioms candidate_missing\n#print axioms candidate_transaction\n#print axioms MarketPrice.NetLoad.revisions_correct\n#print axioms MarketPrice.NetLoad.keyed_correct\n#print axioms MarketPrice.NetLoad.sum_append\n#print axioms MarketPrice.NetLoad.summary_perm\n#print axioms MarketPrice.NetLoad.ledger_correct\n#print axioms MarketPrice.NetLoad.demand_shift\n#print axioms MarketPrice.NetLoad.KeyedRevision.matching_replace\n#print axioms MarketPrice.NetLoad.KeyedRevision.replacement_net_correct\n#print axioms MarketPrice.NetLoad.KeyedRevision.batch_summary_correct\n",
+  "schema": "lean-data-rewrite.receipt/v1",
+  "source_sha256": {
+    "MarketPrice/KeyedRevision.lean": "7d97ad710f95c8ff4b6f7fb6e4a2611906136dbaad88b45c854b5b070baa34bb",
+    "MarketPrice/NetLoad.lean": "c84cff94c8682110f47e5b5435962267b035c8246cd37642d03af7560e329939",
+    "MarketPrice/NetLoadInvariant.lean": "fd274b8ef10e4788456ab5bbee7eac2636825ace15ead262abd98e881c9ecb2e",
+    "net_load/expressions.py": "42dcf40179f5009b37bacb39f49664cbe9397b81178ec90b233e817fd7d66d2d",
+    "net_load/rule.py": "4fb48f900f6c5fd8d6fac13c222af62b55d70fde9b882240f89f2983a24571e8",
+    "net_load/store.py": "12c0f8a9b1ba015442ce82c5bbb9940669c7897614bf4075e35d9af2abefccc6"
+  }
+}

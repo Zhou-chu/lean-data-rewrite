@@ -13,6 +13,8 @@ RENEWABLE = "renewable_micro_mw"
 NET = "net_micro_mw"
 OBSERVED = "renewable_observed"
 CONTEXT_COLUMNS = [RENEWABLE, OBSERVED, NET]
+ISSUED = "demand_micro_mw"
+UNITS = "renewable_unit_rows"
 
 EXTRA = ["net_exact", "renewable_coverage", "system_net_exact", "net_share",
          "physical_scarcity", "system_scarcity", "net_vs_region_median"]
@@ -48,18 +50,39 @@ def write_context(db, output):
         conn.execute("COPY net_context TO ? (FORMAT PARQUET, COMPRESSION ZSTD)", [str(output)])
 
 
-def read_context(path):
+def read_context(path, *, authoritative=False):
     with duckdb.connect() as conn:
+        if authoritative and conn.execute(f"""
+           SELECT 1 FROM read_parquet(?) WHERE
+              {UNITS} IS NULL OR {OBSERVED} IS NULL OR {OBSERVED} < 0 OR {OBSERVED} > {UNITS}
+              OR ({OBSERVED}=0) <> ({RENEWABLE} IS NULL)
+              OR {NET} IS DISTINCT FROM ({ISSUED} - {RENEWABLE})
+           LIMIT 1
+        """, [str(path)]).fetchone():
+            raise ValueError("snapshot context disagrees with the net-load contract")
         return conn.execute("SELECT * FROM read_parquet(?)", [str(path)]).fetchdf()
 
 
-def augment(frame, context):
-    out = frame.merge(context[KEYS + CONTEXT_COLUMNS], on=KEYS, how="left",
+def augment(frame, context, *, authoritative=False):
+    context_fields = CONTEXT_COLUMNS + ([ISSUED, UNITS] if authoritative else [])
+    out = frame.merge(context[KEYS + context_fields], on=KEYS, how="left",
                       validate="one_to_one", indicator=True)
     if not out["_merge"].eq("both").all() or len(context) != len(out):
         raise ValueError("context must match all inference keys exactly once")
     out = out.drop(columns="_merge")
     out["net_exact"] = out[NET].astype(float) / 1_000_000
+    if authoritative:
+        out["demand"] = out[ISSUED].astype(float) / 1_000_000
+        out["wind_proxy"] = out[RENEWABLE].astype(float) / 1_000_000
+        out["net_demand"] = out["net_exact"]
+        out["net_load_ratio"] = out["net_demand"].div(out["firm_capacity"].where(out["firm_capacity"] > 0))
+        out["n_renewable"] = out[UNITS]
+        out["n_renewable_capacity"] = out[OBSERVED]
+        grouped = out.groupby("time", sort=False)
+        for value, total, count in (("demand", "system_demand", "observed_demands"),
+                                    ("net_demand", "system_net_demand", "observed_net_demands")):
+            out[total] = grouped[value].transform("sum", min_count=1)
+            out[count] = grouped[value].transform("count")
     out["renewable_coverage"] = out[OBSERVED].div(out["n_renewable"].where(out["n_renewable"] > 0))
     systems = out.groupby("time", sort=False)
     out["system_net_exact"] = systems["net_exact"].transform("sum", min_count=1)

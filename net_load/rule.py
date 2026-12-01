@@ -17,8 +17,9 @@ class Candidate:
 class NetLoadFamily:
     binding = BINDING
     contract = "unique-key+verified-before-image;micro-MW;nullable-renewables;fixed-demand-spine"
-    source_files = ("MarketPrice/NetLoad.lean", "MarketPrice/NetLoadInvariant.lean", "net_load/rule.py",
-                    "net_load/expressions.py", "net_load/store.py")
+    source_files = ("MarketPrice/NetLoad.lean", "MarketPrice/NetLoadInvariant.lean",
+                    "MarketPrice/KeyedRevision.lean", "net_load/rule.py", "net_load/expressions.py",
+                    "net_load/store.py")
     prompt = {
         "workload": (
             "DuckDB repeatedly scans all renewable observations, GROUP BY (region,time), then "
@@ -46,6 +47,9 @@ class NetLoadFamily:
         "MarketPrice.NetLoad.sum_append",
         "MarketPrice.NetLoad.summary_perm", "MarketPrice.NetLoad.ledger_correct",
         "MarketPrice.NetLoad.demand_shift",
+        "MarketPrice.NetLoad.KeyedRevision.matching_replace",
+        "MarketPrice.NetLoad.KeyedRevision.replacement_net_correct",
+        "MarketPrice.NetLoad.KeyedRevision.batch_summary_correct",
     )
 
     @staticmethod
@@ -87,7 +91,7 @@ class NetLoadFamily:
         amount = candidate.amount.render(args)
         coverage = candidate.coverage.render(args)
         pred = MISSING[candidate.missing][0]
-        return f"""import MarketPrice.NetLoadInvariant
+        return f"""import MarketPrice.KeyedRevision
 set_option warningAsError true
 open MarketPrice.NetLoad
 

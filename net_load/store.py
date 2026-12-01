@@ -354,16 +354,30 @@ class NetLoadStore:
     def read(self, *, reference=False):
         return self.conn.execute(self._read_sql(reference)).fetchall()
 
-    def export_context(self, path):
+    def export_context(self, path, *, state_values=False):
         """Write the current snapshot in the schema consumed by the forecast study."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
+        extra_fields, extra_joins = "", ""
+        if state_values:
+            extra_fields = """,
+                d.amount::DECIMAL(38,0) AS demand_micro_mw,
+                coalesce(u.unit_rows, 0)::BIGINT AS renewable_unit_rows
+            """
+            extra_joins = """
+                JOIN demand AS d USING (region, stamp)
+                LEFT JOIN (
+                    SELECT region, stamp, count(*) AS unit_rows
+                    FROM observations GROUP BY region, stamp
+                ) AS u USING (region, stamp)
+            """
         self.conn.execute(f"""
             COPY (
-                SELECT region, strftime(stamp, '%Y/%m/%d %H:%M:%S') AS time,
-                       total::DECIMAL(38,0) AS renewable_micro_mw,
-                       observed::BIGINT AS renewable_observed, net::DECIMAL(38,0) AS net_micro_mw
-                FROM ({self._read_sql()})
+                SELECT s.region, strftime(s.stamp, '%Y/%m/%d %H:%M:%S') AS time,
+                       s.total::DECIMAL(38,0) AS renewable_micro_mw,
+                       s.observed::BIGINT AS renewable_observed,
+                       s.net::DECIMAL(38,0) AS net_micro_mw {extra_fields}
+                FROM ({self._read_sql()}) AS s {extra_joins}
             ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)
         """, [str(path)])
 

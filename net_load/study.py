@@ -116,8 +116,12 @@ def prediction_inputs(args):
     if len(counts) != 12 or not counts.eq(288).all().all():
         raise ValueError("test input must contain all 288 intervals for each region on 12 days")
     if args.test_context:
-        output = augment(frames, read_context(args.test_context))
+        coherent = args.coherent_context
+        output = augment(frames, read_context(args.test_context, authoritative=coherent),
+                         authoritative=coherent)
     else:
+        if args.coherent_context:
+            raise ValueError("--coherent-context requires --test-context with current issued values")
         with tempfile.TemporaryDirectory(prefix="net-context-") as root:
             context_path = Path(root) / "test.parquet"
             write_context(args.test_db, context_path)
@@ -165,6 +169,7 @@ def paired_experiment_cli(module, study, forecast):
     prediction.add_argument("--train-before")
     prediction.add_argument("--template", type=Path)
     prediction.add_argument("--test-context", type=Path)
+    prediction.add_argument("--coherent-context", action="store_true")
     args = parser.parse_args()
     if args.threads < 1:
         parser.error("--threads must be positive")

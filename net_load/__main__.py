@@ -29,6 +29,7 @@ def main():
     snapshot.add_argument("sqlite", type=Path)
     snapshot.add_argument("--receipt", type=Path, required=True)
     snapshot.add_argument("--out", type=Path, required=True)
+    snapshot.add_argument("--state-values", action="store_true")
     for name in ("loss-study", "predict"):
         action = subs.add_parser(name)
         action.add_argument("train_features", type=Path)
@@ -38,6 +39,7 @@ def main():
     predict.add_argument("test_db", type=Path)
     predict.add_argument("--selection", type=Path, required=True)
     predict.add_argument("--test-context", type=Path, help="exact context exported by a maintained snapshot")
+    predict.add_argument("--coherent-context", action="store_true")
     predict.add_argument("--tuned", action="store_true", help="use a rolling-origin tuning selection")
     predict.add_argument("--threads", type=int, default=4)
     predict.add_argument("--train-before")
@@ -57,7 +59,7 @@ def main():
         write_context(args.sqlite, args.out)
     elif args.action == "append-last-day":
         from .snapshot import append_last_day
-        print(json.dumps(append_last_day(args.sqlite, args.receipt, args.out)))
+        print(json.dumps(append_last_day(args.sqlite, args.receipt, args.out, state_values=args.state_values)))
     elif args.action == "loss-study":
         from .study import loss_study
         loss_study(args)

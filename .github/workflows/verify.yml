@@ -21,4 +21,6 @@ jobs:
       - run: python -m rewrite_lab verify runs/replay/receipt.json
       - run: python -m rewrite_lab search --binding net-load.revision-v1 --replay examples/net_load_candidates.json --out runs/net-load
       - run: python -m rewrite_lab verify --binding net-load.revision-v1 runs/net-load/receipt.json
+      - run: python -m rewrite_lab verify examples/receipts/price-calibration.json
+      - run: python -m rewrite_lab verify --binding net-load.revision-v1 examples/receipts/net-load.json
       - run: python -m unittest discover -s tests -v

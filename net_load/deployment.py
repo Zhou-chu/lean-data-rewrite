@@ -10,7 +10,7 @@ import pandas as pd
 
 from rewrite_lab.certify import write_json
 
-from . import analog_study, boosting_study, crossfit, recency_study, scale_study
+from . import analog_study, boosting_study, crossfit, recency_study, refinement, regime_study, scale_study
 from . import simplex_study, supply_study, tune, zone_study
 from .study import _frame, prediction_inputs, write_predictions
 from .supply import attach_supply, write_supply
@@ -30,6 +30,8 @@ FILES = {
     "simplex": "simplex_loss.json",
     "analog": "analog_loss.json",
     "crossfit": "crossfit_loss.json",
+    "refinement": "refinement_loss.json",
+    "regime": "regime_loss.json",
 }
 BASE_BY_FAMILY = {
     "boosting": boosting_study.BASELINE, "zone": zone_study.BASELINE,
@@ -37,6 +39,8 @@ BASE_BY_FAMILY = {
     "simplex": simplex_study.BASELINE,
     "analog": analog_study.BASELINE,
     "crossfit": crossfit.BASELINE,
+    "refinement": refinement.BASELINE,
+    "regime": regime_study.BASE,
 }
 
 
@@ -88,6 +92,10 @@ def _predict(fit, target, recipe, threads):
         return analog_study.forecasts(fit, target, (name,), threads)[name]
     if family == "crossfit":
         return crossfit.forecast_values(fit, target, name, threads)
+    if family == "refinement":
+        return refinement.predict_many(fit, target, (name,), threads)[name]
+    if family == "regime":
+        return regime_study.forecast_values(fit, target, name, threads)
     raise ValueError(f"unsupported deployment family {family}")
 
 
@@ -143,6 +151,8 @@ def serve(args):
     recipe = selection.get("deployed_recipe", selection["chosen_recipe"])
     train, target = prediction_inputs(args)
     if recipe["family"] == "supply":
+        if args.coherent_context:
+            raise ValueError("revised unit concentration requires its own supply context")
         if args.supply_context is None:
             raise ValueError("selected supply model requires --supply-context")
         full = _frame(args.train_features, args.train_context)
@@ -172,6 +182,7 @@ def main():
     serve_model.add_argument("test_db", type=Path)
     serve_model.add_argument("--selection", type=Path, required=True)
     serve_model.add_argument("--test-context", type=Path)
+    serve_model.add_argument("--coherent-context", action="store_true")
     serve_model.add_argument("--train-before")
     serve_model.add_argument("--template", type=Path)
     args = parser.parse_args()
