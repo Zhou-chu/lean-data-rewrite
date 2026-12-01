@@ -1,0 +1,97 @@
+{
+  "demo_append": {
+    "appended_rows": 56160,
+    "context_keys": 17280,
+    "difference_rows_against_sqlite": 0
+  },
+  "live_model": {
+    "adapter_cases": 12,
+    "axioms": {
+      "MarketPrice.NetLoad.demand_shift": [
+        "Quot.sound",
+        "propext"
+      ],
+      "MarketPrice.NetLoad.keyed_correct": [
+        "propext"
+      ],
+      "MarketPrice.NetLoad.ledger_correct": [
+        "propext"
+      ],
+      "MarketPrice.NetLoad.revisions_correct": [
+        "propext"
+      ],
+      "MarketPrice.NetLoad.sum_append": [
+        "propext"
+      ],
+      "MarketPrice.NetLoad.summary_perm": [
+        "propext"
+      ],
+      "candidate_missing": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "candidate_transaction": [
+        "Quot.sound",
+        "propext"
+      ],
+      "candidate_update": [
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    "proof_sha256": "35666fd03e55c9661ee841df61621d2f59dee8bb96b9d8c2d948bcf4811735ff",
+    "trace": [
+      {
+        "candidate": {
+          "amount": "state + new",
+          "coverage": "state + new",
+          "missing": "observed == 0"
+        },
+        "result": "counterexample",
+        "witness": {
+          "after": null,
+          "before": 0,
+          "fields": [
+            "renewable_sum",
+            "observed",
+            "missing"
+          ],
+          "initial": [
+            0,
+            1
+          ],
+          "proposal": [
+            0,
+            1,
+            false
+          ],
+          "reference": [
+            0,
+            0,
+            true
+          ],
+          "unchanged": null
+        }
+      },
+      {
+        "candidate": {
+          "amount": "state - old + new",
+          "coverage": "state - old + new",
+          "missing": "observed == 0"
+        },
+        "result": "kernel_checked"
+      }
+    ]
+  },
+  "stress": {
+    "checked_retries": 107,
+    "committed": 320,
+    "demand_corrections": 658,
+    "matches_independent_interpreter": true,
+    "matches_reference": true,
+    "rejected_preimages": 64,
+    "reopenings": 20,
+    "seed": 20261202
+  }
+}

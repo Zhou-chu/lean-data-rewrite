@@ -2,13 +2,16 @@
 import argparse
 import json
 from pathlib import Path
+from statistics import mean
 import tempfile
 
+import numpy as np
 import pandas as pd
 
 from rewrite_lab.certify import write_json
 
-from . import boosting_study, recency_study, scale_study, supply_study, tune, zone_study
+from . import analog_study, boosting_study, crossfit, recency_study, scale_study
+from . import simplex_study, supply_study, tune, zone_study
 from .study import _frame, prediction_inputs, write_predictions
 from .supply import attach_supply, write_supply
 from .window_risk import compare_validation_windows
@@ -24,10 +27,16 @@ FILES = {
     "scale": "scale_loss.json",
     "supply": "supply_loss.json",
     "tuned": "net_tuning_result.json",
+    "simplex": "simplex_loss.json",
+    "analog": "analog_loss.json",
+    "crossfit": "crossfit_loss.json",
 }
 BASE_BY_FAMILY = {
     "boosting": boosting_study.BASELINE, "zone": zone_study.BASELINE,
     "recency": recency_study.BASE, "scale": scale_study.BASELINE, "supply": supply_study.CONTROL,
+    "simplex": simplex_study.BASELINE,
+    "analog": analog_study.BASELINE,
+    "crossfit": crossfit.BASELINE,
 }
 
 
@@ -50,11 +59,15 @@ def proposal_recipes(report_dir, *, include_supply=False):
             name = report["chosen_by_development_loss"]
             if name != BASE_BY_FAMILY[family]:
                 out[family] = {"family": family, "variant": name}
+    if {"boosting", "analog"} <= out.keys():
+        out["diverse_equal"] = {"family": "average", "members": [out["boosting"], out["analog"]]}
     return out
 
 
 def _predict(fit, target, recipe, threads):
     family = recipe["family"]
+    if family == "average":
+        return np.mean([_predict(fit, target, child, threads) for child in recipe["members"]], axis=0)
     if family == "tuned":
         return tune.forecast_values(fit, target, recipe["selection"], threads)
     name = recipe["variant"]
@@ -69,7 +82,22 @@ def _predict(fit, target, recipe, threads):
         return scale_study._predict(fit, target, name, threads)
     if family == "supply":
         return supply_study._model(fit, target, name, threads)
+    if family == "simplex":
+        return simplex_study.forecasts(fit, target, (name,), threads)[name]
+    if family == "analog":
+        return analog_study.forecasts(fit, target, (name,), threads)[name]
+    if family == "crossfit":
+        return crossfit.forecast_values(fit, target, name, threads)
     raise ValueError(f"unsupported deployment family {family}")
+
+
+def confirmed_variant(evaluation):
+    chosen = evaluation["chosen_by_development_loss"]
+    assessment = list(evaluation["assessment"].values())
+    means = {name: mean(fold["subsets"][name]["mean_loss"] for fold in assessment)
+             for name in dict.fromkeys([BASELINE, chosen])}
+    deployed = chosen if means[chosen] < means[BASELINE] else BASELINE
+    return deployed, means
 
 
 def select(args):
@@ -78,12 +106,32 @@ def select(args):
     if "supply" in recipes:
         base = attach_supply(base, args.supply_context)
     frame = base.dropna(subset=["price"])
+    active_target = None
+    saved = {}
+
+    def predict(fit, target, name, threads):
+        nonlocal active_target
+        if target is not active_target:
+            saved.clear()
+            active_target = target
+        recipe = recipes[name]
+        if name not in saved:
+            if recipe["family"] == "average":
+                saved[name] = np.mean([predict(fit, target, child["family"], threads)
+                                       for child in recipe["members"]], axis=0)
+            else:
+                saved[name] = _predict(fit, target, recipe, threads)
+        return saved[name]
+
     evaluation = compare_validation_windows(
-        frame, lambda fit, target, name, threads: _predict(fit, target, recipes[name], threads),
+        frame, predict,
         BASELINE, tuple(recipes), DEVELOPMENT, ASSESSMENT, args.threads,
     )
     chosen = evaluation["chosen_by_development_loss"]
+    deployed, confirmation = confirmed_variant(evaluation)
     write_json(args.out, {"schema": SCHEMA, "chosen_recipe": recipes[chosen], "recipes": recipes,
+                          "deployed_recipe": recipes[deployed], "deployed_variant": deployed,
+                          "confirmation_mean_loss": confirmation,
                           "objective": "mean course loss for paired 12-day subsets on development months",
                           **evaluation})
 
@@ -92,7 +140,7 @@ def serve(args):
     selection = _read(args.selection)
     if selection.get("schema") != SCHEMA:
         raise ValueError("unsupported deployment plan")
-    recipe = selection["chosen_recipe"]
+    recipe = selection.get("deployed_recipe", selection["chosen_recipe"])
     train, target = prediction_inputs(args)
     if recipe["family"] == "supply":
         if args.supply_context is None:
@@ -106,7 +154,7 @@ def serve(args):
             write_supply(args.test_db, issued)
             target = attach_supply(target, issued)
     write_predictions(args, target, _predict(train, target, recipe, args.threads),
-                      selection["chosen_by_development_loss"])
+                      selection.get("deployed_variant", selection["chosen_by_development_loss"]))
 
 
 def main():

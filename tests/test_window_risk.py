@@ -8,7 +8,7 @@ import pandas as pd
 
 from market_price.blend import REGIONS, WEIGHTS
 from market_price.models import squared_loss_weights
-from net_load.deployment import BASELINE, proposal_recipes
+from net_load.deployment import BASELINE, confirmed_variant, proposal_recipes
 from net_load.window_risk import subset_risks
 
 
@@ -53,3 +53,12 @@ class WindowRiskTests(unittest.TestCase):
             self.assertEqual(list(recipes), [BASELINE, "boosting"])
             self.assertEqual(recipes["boosting"]["variant"], "net_shape_equal_mix")
             self.assertIn("supply", proposal_recipes(root, include_supply=True))
+
+    def test_deployment_requires_average_loss_gain_on_confirmation(self):
+        def fold(base, candidate):
+            return {"subsets": {BASELINE: {"mean_loss": base}, "candidate": {"mean_loss": candidate}}}
+        data = {"chosen_by_development_loss": "candidate",
+                "assessment": {"A": fold(.1, .4), "B": fold(.4, .3)}}
+        self.assertEqual(confirmed_variant(data)[0], BASELINE)
+        data["assessment"]["A"] = fold(.1, .11)
+        self.assertEqual(confirmed_variant(data)[0], "candidate")

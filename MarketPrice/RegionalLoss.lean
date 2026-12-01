@@ -45,6 +45,19 @@ theorem normalizing_target_preserves_loss (scale : Int) (labels errors : List In
   simp only [energy_scale]
   grind
 
+/-- For a fixed observation, a nonnegative blend's squared error is bounded
+    by the same blend of component squared errors after clearing its denominator. -/
+theorem blend_variance_bound (a b e f : Int) (ha : 0 ≤ a) (hb : 0 ≤ b) :
+    (a*e+b*f)*(a*e+b*f) ≤ (a+b)*(a*e*e+b*f*f) := by
+  have square : 0 ≤ (e-f)*(e-f) := by
+    rcases Int.le_total (e-f) 0 with below | above
+    · exact Int.mul_nonneg_of_nonpos_of_nonpos below below
+    · exact Int.mul_nonneg above above
+  have variance := Int.mul_nonneg (Int.mul_nonneg ha hb) square
+  have identity : (a+b)*(a*e*e+b*f*f) =
+      (a*e+b*f)*(a*e+b*f) + (a*b)*((e-f)*(e-f)) := by grind
+  omega
+
 theorem dominates_common {Decision : Type} (choice : Decision)
     (rows : List (Term Decision × Decision))
     (valid : ∀ row ∈ rows, 0 ≤ row.1.weight ∧ row.1.loss row.2 ≤ row.1.loss choice) :
@@ -69,6 +82,7 @@ theorem penalized_quadratic (a b c penalty k grid anchor : Int) :
 
 #print axioms row_weights_reassociate
 #print axioms normalizing_target_preserves_loss
+#print axioms blend_variance_bound
 #print axioms dominates_common
 #print axioms penalized_quadratic
 

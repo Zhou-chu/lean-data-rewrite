@@ -3,3 +3,4 @@ import MarketPrice.NetLoad
 import MarketPrice.NetLoadInvariant
 import MarketPrice.RegionalLoss
 import MarketPrice.SupplyShape
+import MarketPrice.SimplexLoss

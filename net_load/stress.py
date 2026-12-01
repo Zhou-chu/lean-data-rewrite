@@ -11,6 +11,21 @@ from rewrite_lab.certify import write_json
 from .store import Change, DemandChange, NetLoadStore, Snapshot, MAX_MICRO_MW
 
 
+def _expected(keys, supplies, demands):
+    by_key = {key: [] for key in keys}
+    for (r, stamp, _), row in supplies.items():
+        if row is not None and row.amount is not None:
+            by_key[r, stamp].append(row.amount)
+    output = []
+    for r, stamp in sorted(keys, key=lambda key: (key[1], key[0])):
+        known = by_key[r, stamp]
+        total = sum(known) if known else None
+        demand = demands[r, stamp]
+        net = demand - total if demand is not None and total is not None else None
+        output.append((r, stamp, total, len(known), net))
+    return output
+
+
 def run_stress(receipt, steps, seed):
     rng = random.Random(seed)
     origin = datetime(1997, 1, 1)
@@ -61,7 +76,8 @@ def run_stress(receipt, steps, seed):
                             raise RuntimeError("rejected transaction mutated the snapshot")
                         rejected += 1
                     store.apply(name, step, patch, demand_changes=changes)
-                    if store.read() != store.read(reference=True):
+                    state = store.read()
+                    if state != store.read(reference=True) or state != _expected(keys, supplies, demands):
                         raise RuntimeError(f"reference differs at revision {step}")
                     if step % 3 == 0:
                         latest = store.apply(name, step, list(reversed(patch)),
@@ -71,7 +87,8 @@ def run_stress(receipt, steps, seed):
                         replayed += 1
     return {"seed": seed, "committed": steps, "checked_retries": replayed,
             "rejected_preimages": rejected, "demand_corrections": demand_changes,
-            "reopenings": (steps+15)//16, "matches_reference": True}
+            "reopenings": (steps+15)//16, "matches_reference": True,
+            "matches_independent_interpreter": True}
 
 
 def main():

@@ -11,6 +11,10 @@
 | `MarketPrice.RegionalLoss.row_weights_reassociate` | 清分母后，区级比例乘平方误差和等于将该比例乘到每一行再加总 | LightGBM 与 CatBoost 共享课程损失对应的逐行训练权重 | 训练用历史标签能量，测试标签能量未知。模型拟合仍由各引擎执行 |
 | `MarketPrice.RegionalLoss.normalizing_target_preserves_loss` | 一个区域内标签及残差同时乘同一非零倍数，该区归一化风险保持不变 | 用历史区域价 RMS 生成无量纲训练目标，在预测后恢复原价单位 | 各区域尺度为有限正数。树模型共享结构变化的实际预测效果需要回测 |
 | `MarketPrice.RegionalLoss.penalized_quadratic` | 向全局权重收缩的二次惩罚可并入矩系数 | 对高方差的区域校准候选构造收缩权重 | 收缩强度在验证折按课程损失选择 |
+| `MarketPrice.RegionalLoss.blend_variance_bound` | 两个误差的非负凸混合的平方，不超过对应加权平均的平方误差 | 用相似日与树模型及两种树引擎的等权预测作为候选 | 混合依然可能比最好的单模型差。部署按历史配对课程指标评估 |
+| `MarketPrice.SimplexLoss.eval_eq_direct`、`minimum_dominates_vertices` | 三模型校准的协方差矩与逐行平方损失精确相等。网格最小值在同折上不劣于三个顶点 | 多个月的离线预测保留各折归一化分母，在有理数网格中选共同或区域混合系数 | 混合权重由更早折得到。当前评估月的标签只用于评分 |
 | `MarketPrice.SupplyShape.energy_le_total_sq` | 非负容量时，平方和不超过总和的平方。正总和确保比值定义 | 用 SQL 计算预测时供给容量集中度，并验证比值定义域 | 容量出现负值时保留质量特征并将集中度标记缺失。是否喂给模型取决于损失消融 |
 
 原型的证明对象是代码库版本的一部分。生成的 proof receipt 绑定具体候选、Lean 版本、核心源文件和适配器。CI 在干净环境重建两条规则，并核对技术边界。预测精度单独由有日期切分的标签证据评估，工程耗时用于定位执行代价。
+
+[事务复审和实测证据](overnight-audit.md)

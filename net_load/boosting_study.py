@@ -28,6 +28,7 @@ def _fit_cat(fit, test, threads):
         loss_function="RMSE", depth=7, iterations=440, learning_rate=0.045,
         l2_leaf_reg=5.0, thread_count=threads, verbose=False, random_seed=42,
         has_time=True, allow_writing_files=False, cat_features=["region"],
+        one_hot_max_size=5, used_ram_limit="3gb",
     )
     model.fit(values, fit["price"], sample_weight=squared_loss_weights(fit))
     return model.predict(test[columns])
