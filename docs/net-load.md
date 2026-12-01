@@ -78,3 +78,10 @@ python -m net_load predict runs/train_features.parquet runs/train-net.parquet da
 ```sh
 python -m net_load.snapshot_audit data/test_input_demo.db examples/receipts/net-load.json --context runs/demo-simulated.parquet --out runs/demo-revision-audit.json
 ```
+
+对完整历史训练数据库，另用 SQLite 原引擎直接聚合并核对了 701,280 个键的需求、两个计数、新能源总量和净负荷，逐行差异为零。独立查询对原训练库使用只读连接。给定支持的分组大小，SQLite 整数求和可作为第二个引擎的对照。
+
+```sh
+python -m net_load context data/train_data.db --state-values --out runs/train-authoritative.parquet
+python -m net_load.source_audit data/train_data.db runs/train-authoritative.parquet --out runs/source-audit.json
+```

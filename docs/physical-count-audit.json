@@ -63,6 +63,12 @@
     "differing_rows_vs_static_source": 0,
     "predictions_unchanged_from_prior_context_on_same_model": true
   },
+  "full_history_static_sqlite_comparison": {
+    "comparison_keys": 701280,
+    "differing_rows": 0,
+    "independent_reference": "SQLite GROUP BY + read-only source",
+    "observed_seconds": 64.21522729995195
+  },
   "intermediate_bounds": {
     "additional_checked_expressions": [
       {
@@ -375,5 +381,50 @@
     "rejected_preimages": 64,
     "reopenings": 20,
     "seed": 20261202
+  },
+  "three_seed_stress": {
+    "proof_sha256": "1d6afb0e17fc433d065b086f1091eaef94bead982e82ce5a0cc73ad9c1d7a73b",
+    "runs": [
+      {
+        "checked_retries": 107,
+        "committed": 320,
+        "demand_corrections": 658,
+        "includes_physical_unit_count": true,
+        "matches_independent_interpreter": true,
+        "matches_reference": true,
+        "rejected_preimages": 64,
+        "reopenings": 20,
+        "seed": 20261202
+      },
+      {
+        "checked_retries": 256,
+        "committed": 768,
+        "demand_corrections": 1609,
+        "includes_physical_unit_count": true,
+        "matches_independent_interpreter": true,
+        "matches_reference": true,
+        "rejected_preimages": 154,
+        "reopenings": 48,
+        "seed": 20261203
+      },
+      {
+        "checked_retries": 256,
+        "committed": 768,
+        "demand_corrections": 1586,
+        "includes_physical_unit_count": true,
+        "matches_independent_interpreter": true,
+        "matches_reference": true,
+        "rejected_preimages": 154,
+        "reopenings": 48,
+        "seed": 20261204
+      }
+    ],
+    "total": {
+      "checked_retries": 619,
+      "committed": 1856,
+      "demand_corrections": 3853,
+      "rejected_preimages": 372,
+      "reopenings": 116
+    }
   }
 }

@@ -14,6 +14,7 @@ from market_price.blend import REGIONS
 from market_price.data import KEYS, TIME_FORMAT, extract, write_features
 from net_load.features import write_context
 from net_load.snapshot import append_last_day
+from net_load.source_audit import compare
 
 
 def database_fixture(path, start, *, include_prices):
@@ -58,6 +59,9 @@ class ReleaseDeploymentTests(unittest.TestCase):
             outcome = append_last_day(issued, receipt, snapshot, state_values=True)
             self.assertEqual(outcome["appended_rows"], 1440)
             self.assertTrue(outcome["matched_full_recompute"])
+            reference = compare(issued, snapshot)
+            self.assertEqual(reference["comparison_keys"], 17280)
+            self.assertEqual(reference["differing_rows"], 0)
             template, forecast = root / "template.csv", root / "forecast.csv"
             ordered = keys.iloc[::-1].reset_index(drop=True)
             ordered.to_csv(template, index=False)
