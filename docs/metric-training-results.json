@@ -171,6 +171,81 @@
       "refined_deployment": 0.6060112304893848
     }
   },
+  "historical_projection": {
+    "demo_prediction_bytes_identical": true,
+    "held_loss_and_score_match": {
+      "assessment": {
+        "1997-10-01": {
+          "combinations": 30421755,
+          "mean_loss": {
+            "net_shape_120d": 0.3829020557355658,
+            "stronger_clip_deployment": 0.35999159437481265
+          },
+          "mean_score": {
+            "net_shape_120d": 0.6244158589588251,
+            "stronger_clip_deployment": 0.6329155719259341
+          }
+        },
+        "1997-11-01": {
+          "combinations": 30421755,
+          "mean_loss": {
+            "net_shape_120d": 0.4208681903231593,
+            "stronger_clip_deployment": 0.4085190143255927
+          },
+          "mean_score": {
+            "net_shape_120d": 0.6092129593507484,
+            "stronger_clip_deployment": 0.6144439744571382
+          }
+        },
+        "1997-12-01": {
+          "combinations": 30421755,
+          "mean_loss": {
+            "net_shape_120d": 0.6667506656725073,
+            "stronger_clip_deployment": 0.39168569615793536
+          },
+          "mean_score": {
+            "net_shape_120d": 0.5591623173488564,
+            "stronger_clip_deployment": 0.6208460965022887
+          }
+        }
+      },
+      "mean_loss": {
+        "net_shape_120d": 0.49017363724374413,
+        "stronger_clip_deployment": 0.3867321016194469
+      },
+      "sampling_model": "uniform complete day subsets per origin",
+      "weighted_score_for_ordered_proxy_weeks": {
+        "net_shape_120d": 0.5872282182714177,
+        "stronger_clip_deployment": 0.6213393549734726
+      }
+    },
+    "input_comparison": {
+      "finite_overlap": {
+        "demand": {
+          "changed": 0,
+          "max_absolute_mw": 0.0,
+          "missingness_changed": 0
+        },
+        "net_demand": {
+          "changed": 358881,
+          "max_absolute_mw": 4.376943252282217e-12,
+          "missingness_changed": 0
+        },
+        "system_net_demand": {
+          "changed": 272100,
+          "max_absolute_mw": 7.275957614183426e-12,
+          "missingness_changed": 0
+        },
+        "wind_proxy": {
+          "changed": 351862,
+          "max_absolute_mw": 4.547473508864641e-12,
+          "missingness_changed": 0
+        }
+      },
+      "inference_keys_and_training_labels_identical": true,
+      "rows": 701280
+    }
+  },
   "paired": {
     "assessment": {
       "1997-10-01": {

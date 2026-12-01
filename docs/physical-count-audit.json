@@ -64,6 +64,35 @@
     "predictions_unchanged_from_prior_context_on_same_model": true
   },
   "intermediate_bounds": {
+    "additional_checked_expressions": [
+      {
+        "adapter_cases": 12,
+        "candidate": {
+          "amount": "state - (old - new)",
+          "coverage": "new + state - old",
+          "missing": "observed <= 0"
+        },
+        "proof_sha256": "a3cbe20baa6e7a4538c636df3bf297fc30596df43a6564c6a84c4f0a265597d6"
+      },
+      {
+        "adapter_cases": 12,
+        "candidate": {
+          "amount": "new - old + (state + 16 - 16)",
+          "coverage": "state + new - old + (7 - 7)",
+          "missing": "observed < 1"
+        },
+        "proof_sha256": "5a187c5a58e03c9908db30e6268ef7156dace0ac87af2662356c8d96047e3ae4"
+      },
+      {
+        "adapter_cases": 12,
+        "candidate": {
+          "amount": "16 - 7 + (new + (state - old)) - 9",
+          "coverage": "state - old + new",
+          "missing": "observed == 0"
+        },
+        "proof_sha256": "01861beebfc8234b05ad66d7970e3bcd612a119a8668700968e3ae3c54d042bc"
+      }
+    ],
     "agent_trace": [
       {
         "candidate": {

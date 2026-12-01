@@ -105,8 +105,11 @@ def loss_study(args):
                       {name: m["loss"] for name, m in assessment["candidates"].items()}}), flush=True)
 
 
-def prediction_inputs(args):
-    train = _frame(args.train_features, args.train_context).dropna(subset=["price"])
+def prediction_inputs(args, *, feature_transform=None):
+    train = _frame(args.train_features, args.train_context)
+    if feature_transform is not None:
+        train = feature_transform(train)
+    train = train.dropna(subset=["price"])
     if args.train_before:
         train = train[train["day"].lt(pd.Timestamp(args.train_before))]
     frames = extract(args.test_db)
@@ -126,7 +129,7 @@ def prediction_inputs(args):
             context_path = Path(root) / "test.parquet"
             write_context(args.test_db, context_path)
             output = augment(frames, read_context(context_path))
-    return train, output
+    return train, feature_transform(output) if feature_transform is not None else output
 
 
 def write_predictions(args, output, prices, selection):

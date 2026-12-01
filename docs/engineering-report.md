@@ -29,3 +29,5 @@ DBToaster 的高阶差分和 DBSP 的流式变换给出了更一般的增量视�
 电价研究倡导多时段、同指标和可复查基准。市场曲线文献给出使用供需结构的动机。课程约束下，报价信息只进入历史训练消融。我们同时保留基于聚合容量的控制模型和报价辅助目标的控制模型。 [Lago 等](https://arxiv.org/abs/2008.08004) · [Ziel 与 Steinert](https://arxiv.org/abs/1509.00372)
 
 [其他开源实现在证明交互、SQL 语义和执行绑定上的接点](related-implementations.md)
+
+[按实际候选重做 Lean 推导](lean-practice.md)
