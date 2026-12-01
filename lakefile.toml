@@ -1,0 +1,5 @@
+name = "LeanDataRewrite"
+defaultTargets = ["MarketPrice"]
+
+[[lean_lib]]
+name = "MarketPrice"

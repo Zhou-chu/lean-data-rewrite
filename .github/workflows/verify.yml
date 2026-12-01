@@ -1,0 +1,22 @@
+name: Verify Lean and Python
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  proof-and-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: true
+      - run: python -m rewrite_lab search --replay examples/candidates.json --out runs/replay
+      - run: python -m rewrite_lab verify runs/replay/receipt.json
+      - run: python -m unittest discover -s tests -v

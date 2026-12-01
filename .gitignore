@@ -1,0 +1,12 @@
+/.lake/
+/runs/
+/data/
+__pycache__/
+*.pyc
+*.db
+*.db-*
+*.sqlite*
+*.parquet
+*.csv
+*.partial
+/.venv/
