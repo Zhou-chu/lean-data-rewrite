@@ -25,6 +25,14 @@ theorem observed_nonnegative (xs : List (Option Int)) : 0 ≤ (summary xs).obser
   | cons cell rest ih =>
     cases cell <;> simp [summary, contribution, zero, add] <;> omega
 
+/-- A known measurement is also a physical row. A present NULL is only a physical row. -/
+theorem observed_le_physical (xs : List (Option Int)) :
+    (summary xs).observed ≤ (xs.length : Int) := by
+  induction xs with
+  | nil => exact Int.le_refl 0
+  | cons cell rest ih =>
+    cases cell <;> simp [summary, contribution, zero, add] <;> omega
+
 /-- A measured zero keeps a known net load even when no other unit was observed. -/
 theorem observed_zero_is_known (demand : Int) :
     netLoad (some demand) (summary [some 0]) = some demand := by
@@ -58,6 +66,7 @@ theorem ledger_correct {start result : List (Option Int)} (ledger : Ledger start
 
 #print axioms summary_perm
 #print axioms observed_nonnegative
+#print axioms observed_le_physical
 #print axioms observed_zero_is_known
 #print axioms demand_shift
 #print axioms ledger_correct

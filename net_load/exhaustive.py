@@ -97,6 +97,34 @@ def expected_weights(energy, sample_days=12, *, chunk=256):
     return np.concatenate([lweight, rweight]) * (region_weights/count), count
 
 
+def expected_course_score(energy, errors, sample_days=12, *, chunk=256):
+    """Average the actual score transform per subset before averaging across weeks."""
+    energy = _checked_energy(energy, sample_days, chunk)
+    errors = np.asarray(errors, dtype="float64")
+    if energy.shape != errors.shape or not np.isfinite(errors).all() or (errors < 0).any():
+        raise ValueError("expected aligned finite nonnegative day/region errors")
+    midpoint = len(energy)//2
+    combined = np.column_stack([energy, errors])
+    left, right = combined[:midpoint], combined[midpoint:]
+    count = 0
+    total = 0.0
+    for take in range(max(0, sample_days-len(right)), min(len(left), sample_days)+1):
+        x = _incidence(len(left), take) @ left
+        y = _incidence(len(right), sample_days-take) @ right
+        count += len(x)*len(y)
+        for start in range(0, len(x), chunk):
+            segment = x[start:start+chunk]
+            loss = np.zeros((len(segment), len(y)))
+            for col, region in enumerate(REGIONS):
+                power = segment[:, col, None]+y[None, :, col]
+                error = segment[:, col+len(REGIONS), None]+y[None, :, col+len(REGIONS)]
+                loss += float(WEIGHTS[region]) * (error/power)
+            total += float(np.sum(1/(1+np.sqrt(loss))))
+    if count != comb(len(energy), sample_days):
+        raise RuntimeError("subset enumeration lost a combination")
+    return total/count
+
+
 def _daily(target, values):
     x = pd.DataFrame({"day":target["day"].to_numpy(),"region":target["region"].to_numpy(),
                       "value":values})
@@ -125,17 +153,26 @@ def run(args):
         energy = _daily(target, actual**2)
         weights, count = expected_weights(energy, args.days)
         tallies = {}
+        scores = {}
         for key, recipe in candidates.items():
             prediction = _predict(training,target,recipe,args.threads)
             if not np.isfinite(prediction).all() or prediction.shape != actual.shape:
                 raise ValueError("prediction must be finite and aligned with historical labels")
             err = _daily(target,(actual-prediction)**2)
             tallies[key] = float(np.sum(weights*err))
+            if args.score:
+                scores[key] = expected_course_score(energy, err, args.days)
         result[date] = {"combinations":count,"mean_loss":tallies}
+        if scores:
+            result[date]["mean_score"] = scores
         print(json.dumps({"date":date,**result[date]}),flush=True)
-    write_json(args.out, {"sampling_model":"uniform complete day subsets in each historical month",
-                          "assessment":result,"mean_loss":{key:mean(row["mean_loss"][key]
-                          for row in result.values()) for key in candidates}})
+    summary = {"sampling_model": "uniform complete day subsets per origin", "assessment": result,
+               "mean_loss": {key: mean(row["mean_loss"][key] for row in result.values()) for key in candidates}}
+    if args.score and len(result) == 3:
+        summary["weighted_score_for_ordered_proxy_weeks"] = {
+            key: sum(weight*row["mean_score"][key] for weight,row in zip((.2,.3,.5), result.values()))
+            for key in candidates}
+    write_json(args.out, summary)
 
 
 def main():
@@ -145,12 +182,15 @@ def main():
     parser.add_argument("--selection", nargs="+", type=Path, required=True)
     parser.add_argument("--supply-context", type=Path)
     parser.add_argument("--window", nargs="+", help="historical 28-day origin dates in YYYY-MM-DD format")
+    parser.add_argument("--score", action="store_true", help="also evaluate the nonlinear course score")
     parser.add_argument("--days", type=int, default=12)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.days < 1 or args.threads < 1:
         parser.error("days and threads must be positive")
+    if args.window and args.window != sorted(set(args.window)):
+        parser.error("explicit window dates must be unique and in chronological order")
     run(args)
 
 

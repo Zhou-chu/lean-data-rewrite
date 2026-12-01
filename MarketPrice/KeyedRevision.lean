@@ -66,6 +66,14 @@ theorem replacement_net_correct (rows : List SourceRow) (k : UnitKey) (slot : Ke
       netLoad demand (summary (groupValues slot (replace rows k after))) := by
   rw [replacement_summary_correct rows k slot before after validOld]
 
+private theorem keep_before_perm (rows before : List SourceRow) (touched : UnitKey → Bool)
+    (validOld : (rows.filter fun row ↦ touched row.1).Perm before) :
+    ((rows.filter fun row ↦ !(touched row.1)) ++ before).Perm rows := by
+  let keep := rows.filter fun row ↦ !(touched row.1)
+  have split : (keep ++ (rows.filter fun row ↦ touched row.1)).Perm rows :=
+    List.perm_append_comm.trans (List.filter_append_perm (fun row ↦ touched row.1) rows)
+  exact ((List.Perm.refl keep).append validOld.symm).trans split
+
 /-- A batch is allowed to enumerate its validated before images in any order. -/
 theorem batch_summary_correct (rows before after : List SourceRow)
     (touched : UnitKey → Bool) (slot : Key)
@@ -74,17 +82,30 @@ theorem batch_summary_correct (rows before after : List SourceRow)
       (summary (groupValues slot after)) =
       summary (groupValues slot ((rows.filter fun row ↦ !(touched row.1)) ++ after)) := by
   let keep := rows.filter fun row ↦ !(touched row.1)
-  have split : (keep ++ (rows.filter fun row ↦ touched row.1)).Perm rows :=
-    List.perm_append_comm.trans (List.filter_append_perm (fun row ↦ touched row.1) rows)
-  have replaced : (keep ++ before).Perm rows :=
-    ((List.Perm.refl keep).append validOld.symm).trans split
+  have replaced := keep_before_perm rows before touched validOld
   have current := summary_perm ((replaced.filter (sameGroup slot)).map Prod.snd)
   change summary (groupValues slot (keep ++ before)) = summary (groupValues slot rows) at current
   rw [← current, groupValues_append, revisions_correct, groupValues_append]
+
+/-- The number of physical rows counts present NULLs as well as observed values. -/
+theorem batch_row_count_correct (rows before after : List SourceRow)
+    (touched : UnitKey → Bool) (slot : Key)
+    (validOld : (rows.filter fun row ↦ touched row.1).Perm before) :
+    (groupValues slot rows).length - ((groupValues slot before).length : Int) +
+      (groupValues slot after).length =
+      ((groupValues slot ((rows.filter fun row ↦ !(touched row.1)) ++ after)).length : Int) := by
+  let keep := rows.filter fun row ↦ !(touched row.1)
+  have replaced := keep_before_perm rows before touched validOld
+  have current := ((replaced.filter (sameGroup slot)).map Prod.snd).length_eq
+  change (groupValues slot (keep ++ before)).length = (groupValues slot rows).length at current
+  rw [← current, groupValues_append, groupValues_append, List.length_append, List.length_append]
+  dsimp [keep]
+  omega
 
 #print axioms matching_replace
 #print axioms replacement_summary_correct
 #print axioms replacement_net_correct
 #print axioms batch_summary_correct
+#print axioms batch_row_count_correct
 
 end MarketPrice.NetLoad.KeyedRevision

@@ -21,8 +21,8 @@ def append_last_day(sqlite_path, receipt, output, *, state_values=False):
         store.seed_from_sqlite(source, start, end, observations_before=cutoff)
         before = store.conn.execute("SELECT count(*) FROM observations").fetchone()[0]
         applied = store.append_from_sqlite(source, cutoff, end, "append-last-day", 0)
-        refreshed = store.read()
-        if refreshed != store.read(reference=True):
+        refreshed = store.read(state_values=state_values)
+        if refreshed != store.read(reference=True, state_values=state_values):
             raise RuntimeError("appended snapshot differs from full reference")
         after = store.conn.execute("SELECT count(*) FROM observations").fetchone()[0]
         store.export_context(output, state_values=state_values)

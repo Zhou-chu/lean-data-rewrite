@@ -42,8 +42,17 @@ def squared_loss_weights(frame, observation_weights=None):
     return weights / weights.mean()
 
 
-def fit_tree(frame, features=FEATURES, *, threads=4, options=None, observation_weights=None):
-    weights = squared_loss_weights(frame, observation_weights)
+def fit_tree(frame, features=FEATURES, *, threads=4, options=None, observation_weights=None,
+             course_row_weights=None):
+    if course_row_weights is None:
+        weights = squared_loss_weights(frame, observation_weights)
+    else:
+        if observation_weights is not None:
+            raise ValueError("supply only one type of training weight")
+        weights = np.asarray(course_row_weights, dtype=float)
+        if weights.shape != (len(frame),) or not np.isfinite(weights).all() or (weights <= 0).any():
+            raise ValueError("course row weights must be positive and aligned to training rows")
+        weights = weights / weights.mean()
     defaults = dict(
         n_estimators=240, learning_rate=0.05, num_leaves=31, min_child_samples=50,
         random_state=42, deterministic=True, force_col_wise=True, n_jobs=threads,

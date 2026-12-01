@@ -64,7 +64,44 @@ theorem factor_subset_risk (days : List Nat) (error : Nat → Rat) (weights : Li
     simpa only [summedRisk, summedWeight, ih] using
       (weightedDays_add error weight (fun i ↦ summedWeight i rest) days).symm
 
+structure Sample where
+  selected : Nat → Bool
+  priceEnergy : Rat
+
+def Sample.coefficient (sample : Sample) (day : Nat) : Rat :=
+  if sample.selected day then 1 / sample.priceEnergy else 0
+
+def selectedError (sample : Sample) (error : Nat → Rat) : List Nat → Rat
+  | [] => 0
+  | day :: rest =>
+    if sample.selected day then error day + selectedError sample error rest
+    else selectedError sample error rest
+
+theorem sample_coefficient_correct (sample : Sample) (error : Nat → Rat) (days : List Nat) :
+    weightedDays error sample.coefficient days = selectedError sample error days * (1 / sample.priceEnergy) := by
+  induction days with
+  | nil => simp [weightedDays, selectedError, Rat.zero_mul]
+  | cons i rest ih =>
+    cases mark : sample.selected i <;>
+      simp [weightedDays, selectedError, Sample.coefficient, mark, ih, Rat.add_mul, Rat.mul_zero, Rat.zero_add]
+
+def directSampleRisk (days : List Nat) (error : Nat → Rat) : List Sample → Rat
+  | [] => 0
+  | sample :: rest =>
+    selectedError sample error days * (1 / sample.priceEnergy) + directSampleRisk days error rest
+
+/-- Exact rearrangement of the masked regional losses, with a positive energy required
+    by the scoring contract for each input sample. Normalization by sample count is common. -/
+theorem factor_normalized_risk (days : List Nat) (error : Nat → Rat) (samples : List Sample) :
+    directSampleRisk days error samples =
+      weightedDays error (fun i ↦ summedWeight i (samples.map Sample.coefficient)) days := by
+  rw [← factor_subset_risk]
+  induction samples with
+  | nil => rfl
+  | cons sample rest ih => simp [directSampleRisk, summedRisk, sample_coefficient_correct, ih]
+
 #print axioms split_moments
 #print axioms factor_subset_risk
+#print axioms factor_normalized_risk
 
 end MarketPrice.DaySetLoss

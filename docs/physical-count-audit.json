@@ -1,0 +1,63 @@
+{
+  "adapter_cases": 12,
+  "agent_trace": [
+    {
+      "candidate": {
+        "amount": "state + new",
+        "coverage": "state + new",
+        "missing": "observed == 0"
+      },
+      "result": "counterexample",
+      "witness": {
+        "after": null,
+        "before": 0,
+        "fields": [
+          "renewable_sum",
+          "observed",
+          "missing"
+        ],
+        "initial": [
+          0,
+          1
+        ],
+        "proposal": [
+          0,
+          1,
+          false
+        ],
+        "reference": [
+          0,
+          0,
+          true
+        ],
+        "unchanged": null
+      }
+    },
+    {
+      "candidate": {
+        "amount": "state - old + new",
+        "coverage": "state - old + new",
+        "missing": "observed == 0"
+      },
+      "result": "kernel_checked"
+    }
+  ],
+  "demo": {
+    "appended_unit_rows": 56160,
+    "context_keys": 17280,
+    "differing_rows_vs_static_source": 0,
+    "predictions_unchanged_from_prior_context_on_same_model": true
+  },
+  "receipt_proof_sha256": "52ddf7ef0337cb347ad43aef9e4b6958bd02a3bbfb73d1010b6e9d2bb628aa63",
+  "stress": {
+    "checked_retries": 107,
+    "committed": 320,
+    "demand_corrections": 658,
+    "includes_physical_unit_count": true,
+    "matches_independent_interpreter": true,
+    "matches_reference": true,
+    "rejected_preimages": 64,
+    "reopenings": 20,
+    "seed": 20261202
+  }
+}

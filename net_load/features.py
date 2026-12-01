@@ -26,12 +26,13 @@ CONTEXT_FEATURES = FEATURES + EXTRA
 DAY_FEATURES = CONTEXT_FEATURES + DAY_EXTRA
 
 
-def write_context(db, output):
+def write_context(db, output, *, state_values=False):
     source = str(Path(db).resolve(strict=True))
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     cap = quantized_sql("capacity")
     demand = quantized_sql("demand")
+    state = f", d.amount::DECIMAL(38,0) AS {ISSUED}, coalesce(g.{UNITS}, 0)::BIGINT AS {UNITS}" if state_values else ""
     with duckdb.connect(config={"threads": 4, "memory_limit": "2GB"}) as conn:
         conn.execute(f"""
           CREATE TEMP TABLE net_context AS
@@ -40,12 +41,14 @@ def write_context(db, output):
               FROM sqlite_scan(?, 'Gen') WHERE type=1
             ), grp AS (
               SELECT region, time, sum(u)::DECIMAL(38,0) AS {RENEWABLE},
-                     count(u)::BIGINT AS {OBSERVED}
+                     count(u)::BIGINT AS {OBSERVED}, count(*)::BIGINT AS {UNITS}
               FROM unit_amount GROUP BY region, time
+            ), demand_amount AS (
+              SELECT region, time, {demand} AS amount FROM sqlite_scan(?, 'Demand')
             )
             SELECT d.region, d.time, g.{RENEWABLE}, coalesce(g.{OBSERVED}, 0) AS {OBSERVED},
-                   ({demand}::HUGEINT - g.{RENEWABLE}::HUGEINT)::DECIMAL(38,0) AS {NET}
-            FROM sqlite_scan(?, 'Demand') d LEFT JOIN grp g USING (region, time)
+                   (d.amount::HUGEINT - g.{RENEWABLE}::HUGEINT)::DECIMAL(38,0) AS {NET} {state}
+            FROM demand_amount d LEFT JOIN grp g USING (region, time)
         """, [source, source])
         conn.execute("COPY net_context TO ? (FORMAT PARQUET, COMPRESSION ZSTD)", [str(output)])
 

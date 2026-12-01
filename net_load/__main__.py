@@ -25,6 +25,7 @@ def main():
     context = subs.add_parser("context")
     context.add_argument("sqlite", type=Path)
     context.add_argument("--out", type=Path, required=True)
+    context.add_argument("--state-values", action="store_true")
     snapshot = subs.add_parser("append-last-day")
     snapshot.add_argument("sqlite", type=Path)
     snapshot.add_argument("--receipt", type=Path, required=True)
@@ -56,7 +57,7 @@ def main():
         write_json(args.out, discovery_profile(json.loads(args.benchmark_report.read_text(encoding="utf-8"))))
     elif args.action == "context":
         from .features import write_context
-        write_context(args.sqlite, args.out)
+        write_context(args.sqlite, args.out, state_values=args.state_values)
     elif args.action == "append-last-day":
         from .snapshot import append_last_day
         print(json.dumps(append_last_day(args.sqlite, args.receipt, args.out, state_values=args.state_values)))

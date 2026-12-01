@@ -69,6 +69,8 @@ class StoreTests(unittest.TestCase):
                     self.assertTrue(store.apply(f"b{n}", n, list(reversed(patch))).replayed)
                 self.assertEqual(fast.read(), scan.read())
                 self.assertEqual(fast.read()[0][3:], [(1, 50), (2, 50), (0, None)][n])
+                self.assertEqual(fast.read(state_values=True), scan.read(state_values=True))
+                self.assertEqual(fast.read(state_values=True)[0][-1], [2, 2, 0][n])
             self.assertEqual((fast.route, scan.route), ("incremental", "full"))
             self.assertEqual(fast.read()[1][3:], (0, None))
 
@@ -90,6 +92,31 @@ class StoreTests(unittest.TestCase):
             with NetLoadStore(db) as reopened:
                 self.assertEqual(reopened.version, 1)
                 self.assertEqual(reopened.read()[0][3:], (1, 9))
+
+    def test_old_derived_schema_is_rebuilt_without_losing_batch_history(self):
+        patch = [Change("R1", T, "unknown", None, P(None)), Change("R1", T2, "zero", None, P(0))]
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "store.duckdb"
+            with NetLoadStore(db, threads=1) as store:
+                store.set_demand([("R1", T, 10), ("R1", T2, 20)])
+                store.apply("seed-legacy", 0, patch)
+                store.conn.execute("""
+                    DROP TABLE renewable_stats;
+                    CREATE TABLE renewable_stats(region VARCHAR, stamp TIMESTAMP,
+                        total HUGEINT NOT NULL, observed HUGEINT NOT NULL CHECK (observed > 0),
+                        PRIMARY KEY(region, stamp));
+                    INSERT INTO renewable_stats SELECT region, stamp, sum(amount), count(amount)
+                    FROM observations GROUP BY region, stamp HAVING count(amount) > 0;
+                """)
+            with NetLoadStore(db, threads=1) as store:
+                self.assertEqual(store.version, 1)
+                self.assertTrue(store.apply("seed-legacy", 0, patch[::-1]).replayed)
+                self.assertEqual(store.read(state_values=True), [
+                    ("R1", T, None, 0, None, 10, 1), ("R1", T2, 0, 1, 20, 20, 1),
+                ])
+                store.apply("delete-unknown", 1, [Change("R1", T, "unknown", P(None), None)])
+                self.assertEqual(store.read(state_values=True)[0][-1], 0)
+                self.assertEqual(store.read(state_values=True), store.read(reference=True, state_values=True))
 
     def test_joint_demand_and_renewable_revision_is_atomic(self):
         proof = Path("runs/net-load/receipt.json")
@@ -137,7 +164,7 @@ class StoreTests(unittest.TestCase):
                         patch.append(Change(*key, old, new))
                         snapshots[key] = new
                 store.apply(str(version), version, patch)
-                self.assertEqual(store.read(), store.read(reference=True))
+                self.assertEqual(store.read(state_values=True), store.read(reference=True, state_values=True))
             path = Path(tmp) / "context.parquet"
             store.export_context(path)
             exported = read_context(path)
@@ -191,16 +218,17 @@ class StoreTests(unittest.TestCase):
                     ('G4',1,'R2','1997/01/01 00:00:00',1.1111114);
                 """)
             full, cached = root / "full.parquet", root / "cached.parquet"
-            write_context(source, full)
+            write_context(source, full, state_values=True)
             with NetLoadStore(threads=1) as store:
                 store.seed_from_sqlite(source, T, datetime(1997, 1, 2))
-                store.export_context(cached)
+                store.export_context(cached, state_values=True)
             order = ["time", "region"]
-            first = read_context(full).sort_values(order, ignore_index=True)
-            second = read_context(cached).sort_values(order, ignore_index=True)
+            first = read_context(full, authoritative=True).sort_values(order, ignore_index=True)
+            second = read_context(cached, authoritative=True).sort_values(order, ignore_index=True)
             self.assertTrue(first.equals(second))
             self.assertEqual(int(first.iloc[0]["net_micro_mw"]), 11_100_000)
             self.assertEqual(first["net_micro_mw"].isna().tolist(), [False, True, True])
+            self.assertEqual(first["renewable_unit_rows"].tolist(), [2, 1, 0])
 
     def test_corrected_snapshot_replaces_base_overlapping_features(self):
         import pandas as pd

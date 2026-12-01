@@ -1,0 +1,106 @@
+{
+  "assessment": {
+    "1997-10-01": {
+      "combinations": 30421755,
+      "mean_loss": {
+        "net_shape_120d": 0.3829020557355658,
+        "ramp60_smooth": 0.37038409756413915,
+        "ramp90_diverse_equal": 0.37524882888737376,
+        "ramp90_smooth": 0.3732442729110565
+      },
+      "mean_score": {
+        "net_shape_120d": 0.6244158589588251,
+        "ramp60_smooth": 0.6294356559145884,
+        "ramp90_diverse_equal": 0.6273475487879675,
+        "ramp90_smooth": 0.6283355637540627
+      }
+    },
+    "1997-11-01": {
+      "combinations": 30421755,
+      "mean_loss": {
+        "net_shape_120d": 0.4208681903231593,
+        "ramp60_smooth": 0.41176346576319833,
+        "ramp90_diverse_equal": 0.4172747882097909,
+        "ramp90_smooth": 0.4187869453562674
+      },
+      "mean_score": {
+        "net_shape_120d": 0.6092129593507484,
+        "ramp60_smooth": 0.6125453642989235,
+        "ramp90_diverse_equal": 0.6105398674745132,
+        "ramp90_smooth": 0.6099135216603723
+      }
+    },
+    "1997-12-01": {
+      "combinations": 30421755,
+      "mean_loss": {
+        "net_shape_120d": 0.6667506656725073,
+        "ramp60_smooth": 0.47452464066568395,
+        "ramp90_diverse_equal": 0.4811927910919843,
+        "ramp90_smooth": 0.5209093629112652
+      },
+      "mean_score": {
+        "net_shape_120d": 0.5591623173488564,
+        "ramp60_smooth": 0.5927209800335801,
+        "ramp90_diverse_equal": 0.5912531783317498,
+        "ramp90_smooth": 0.5824378981222347
+      }
+    }
+  },
+  "available_demo": {
+    "finite": true,
+    "forecast_rows": 17280,
+    "template_keys_and_order_match": true,
+    "verified_context_rows": 17280
+  },
+  "earlier_diagnostic": {
+    "assessment": {
+      "1996-11-01": {
+        "combinations": 30421755,
+        "mean_loss": {
+          "net_shape_120d": 0.7881343022957369,
+          "ramp60_smooth": 0.7804128636741463,
+          "ramp90_diverse_equal": 0.7630375325404195,
+          "ramp90_smooth": 0.804722074752495
+        }
+      },
+      "1996-12-01": {
+        "combinations": 30421755,
+        "mean_loss": {
+          "net_shape_120d": 6.279416153115945,
+          "ramp60_smooth": 1.592989064031421,
+          "ramp90_diverse_equal": 2.1674141250070953,
+          "ramp90_smooth": 1.9552668986280155
+        }
+      },
+      "1997-01-01": {
+        "combinations": 30421755,
+        "mean_loss": {
+          "net_shape_120d": 1.4971071362558763,
+          "ramp60_smooth": 1.7455523369390118,
+          "ramp90_diverse_equal": 1.0938159425166338,
+          "ramp90_smooth": 1.4324072980351819
+        }
+      }
+    },
+    "mean_loss": {
+      "net_shape_120d": 2.8548858638891863,
+      "ramp60_smooth": 1.3729847548815264,
+      "ramp90_diverse_equal": 1.3414225333547163,
+      "ramp90_smooth": 1.3974654238052309
+    },
+    "sampling_model": "uniform complete day subsets in each historical month"
+  },
+  "mean_loss": {
+    "net_shape_120d": 0.49017363724374413,
+    "ramp60_smooth": 0.41889073466434046,
+    "ramp90_diverse_equal": 0.42457213606304967,
+    "ramp90_smooth": 0.43764686039286305
+  },
+  "sampling_model": "uniform complete day subsets per origin",
+  "weighted_score_for_ordered_proxy_weeks": {
+    "net_shape_120d": 0.5872282182714177,
+    "ramp60_smooth": 0.6060112304893848,
+    "ramp90_diverse_equal": 0.6042580591658224,
+    "ramp90_smooth": 0.5998601183100416
+  }
+}

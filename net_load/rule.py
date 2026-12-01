@@ -31,25 +31,28 @@ class NetLoadFamily:
             "One observation per (region,time,unit). Initial inserts, corrections, explicit deletes.",
             "A batch supplies verified before and after images, each absent, NULL or signed micro-MW.",
             "Group reference uses SUM of observed non-NULL renewable values and counts those values.",
+            "The same coverage expression is applied to physical row counts using row presence flags; present NULLs count there.",
             "Output net load = demand minus renewable sum if both are known. All-NULL/empty group is missing.",
             "An observed zero or cancelling nonzero values can legitimately give a total of zero.",
         ],
         "candidate_language": {
             "amount": "affine expression using state, old, new, binary +/-, parentheses and constants 0..16. old/new are amounts or 0.",
-            "coverage": "same grammar, with old/new as observation indicators (0 or 1).",
+            "coverage": "same grammar for counts, with old/new as 0/1 observation or presence indicators.",
             "missing": "one of 'observed == 0', 'observed <= 0', 'observed < 1', 'total == 0', 'False'.",
         },
         "reply": {"amount": "string", "coverage": "string", "missing": "string"},
     }
     theorems = (
         "candidate_update", "candidate_missing", "candidate_transaction",
+        "candidate_keyed_summary", "candidate_keyed_unit_count", "candidate_missing_on_rows",
         "MarketPrice.NetLoad.revisions_correct", "MarketPrice.NetLoad.keyed_correct",
         "MarketPrice.NetLoad.sum_append",
         "MarketPrice.NetLoad.summary_perm", "MarketPrice.NetLoad.ledger_correct",
-        "MarketPrice.NetLoad.demand_shift",
+        "MarketPrice.NetLoad.demand_shift", "MarketPrice.NetLoad.observed_le_physical",
         "MarketPrice.NetLoad.KeyedRevision.matching_replace",
         "MarketPrice.NetLoad.KeyedRevision.replacement_net_correct",
         "MarketPrice.NetLoad.KeyedRevision.batch_summary_correct",
+        "MarketPrice.NetLoad.KeyedRevision.batch_row_count_correct",
     )
 
     @staticmethod
@@ -94,6 +97,7 @@ class NetLoadFamily:
         return f"""import MarketPrice.KeyedRevision
 set_option warningAsError true
 open MarketPrice.NetLoad
+open MarketPrice.NetLoad.KeyedRevision
 
 theorem candidate_update (state old new : Int) :
     {amount} = state - old + new ∧
@@ -113,6 +117,29 @@ theorem candidate_transaction (prev : State) (oldVal newVal : State) :
   unfold candidateStep delta
   exact congr (congrArg State.mk (candidate_update prev.total oldVal.total newVal.total).1)
     (candidate_update prev.observed oldVal.observed newVal.observed).2
+
+theorem candidate_keyed_summary (rows before after : List SourceRow)
+    (touched : UnitKey → Bool) (slot : Key)
+    (validOld : (rows.filter fun row ↦ touched row.1).Perm before) :
+    candidateStep (summary (groupValues slot rows)) (summary (groupValues slot before))
+      (summary (groupValues slot after)) =
+      summary (groupValues slot ((rows.filter fun row ↦ !(touched row.1)) ++ after)) := by
+  rw [candidate_transaction, batch_summary_correct rows before after touched slot validOld]
+
+theorem candidate_keyed_unit_count (rows before after : List SourceRow)
+    (touched : UnitKey → Bool) (slot : Key)
+    (validOld : (rows.filter fun row ↦ touched row.1).Perm before) :
+    (fun (state old new : Int) => {coverage}) (groupValues slot rows).length
+      (groupValues slot before).length (groupValues slot after).length =
+      ((groupValues slot ((rows.filter fun row ↦ !(touched row.1)) ++ after)).length : Int) := by
+  exact (candidate_update (groupValues slot rows).length (groupValues slot before).length
+    (groupValues slot after).length).2.trans (batch_row_count_correct rows before after touched slot validOld)
+
+theorem candidate_missing_on_rows (rows : List (Option Int)) :
+    let _total := (summary rows).total
+    let n := (summary rows).observed
+    {pred} ↔ n = 0 := by
+  exact candidate_missing (summary rows).total (summary rows).observed (observed_nonnegative rows)
 
 """ + "\n".join(f"#print axioms {name}" for name in cls.theorems) + "\n"
 

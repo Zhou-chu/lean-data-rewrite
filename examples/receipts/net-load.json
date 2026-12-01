@@ -1,6 +1,10 @@
 {
   "adapter_cases": 12,
   "axioms": {
+    "MarketPrice.NetLoad.KeyedRevision.batch_row_count_correct": [
+      "Quot.sound",
+      "propext"
+    ],
     "MarketPrice.NetLoad.KeyedRevision.batch_summary_correct": [
       "Quot.sound",
       "propext"
@@ -24,6 +28,10 @@
     "MarketPrice.NetLoad.ledger_correct": [
       "propext"
     ],
+    "MarketPrice.NetLoad.observed_le_physical": [
+      "Quot.sound",
+      "propext"
+    ],
     "MarketPrice.NetLoad.revisions_correct": [
       "propext"
     ],
@@ -33,7 +41,20 @@
     "MarketPrice.NetLoad.summary_perm": [
       "propext"
     ],
+    "candidate_keyed_summary": [
+      "Quot.sound",
+      "propext"
+    ],
+    "candidate_keyed_unit_count": [
+      "Quot.sound",
+      "propext"
+    ],
     "candidate_missing": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "candidate_missing_on_rows": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -55,15 +76,15 @@
   },
   "contract": "unique-key+verified-before-image;micro-MW;nullable-renewables;fixed-demand-spine",
   "lean_version": "4.28.0",
-  "proof_sha256": "4c09bcc66b7ec06083cdef7680b105368165fe8727b1930b4370907bf2e7a617",
-  "proof_source": "import MarketPrice.KeyedRevision\nset_option warningAsError true\nopen MarketPrice.NetLoad\n\ntheorem candidate_update (state old new : Int) :\n    ((state - old) + new) = state - old + new ∧\n    ((state - old) + new) = state - old + new := by\n  constructor <;> omega\n\ntheorem candidate_missing (_total n : Int) (_nonneg : 0 ≤ n) :\n    n = 0 ↔ n = 0 := by\n  omega\n\ndef candidateStep (prev oldVal newVal : State) : State :=\n  ⟨(fun state old new => ((state - old) + new)) prev.total oldVal.total newVal.total,\n   (fun state old new => ((state - old) + new)) prev.observed oldVal.observed newVal.observed⟩\n\ntheorem candidate_transaction (prev : State) (oldVal newVal : State) :\n    candidateStep prev oldVal newVal = delta prev oldVal newVal := by\n  unfold candidateStep delta\n  exact congr (congrArg State.mk (candidate_update prev.total oldVal.total newVal.total).1)\n    (candidate_update prev.observed oldVal.observed newVal.observed).2\n\n#print axioms candidate_update\n#print axioms candidate_missing\n#print axioms candidate_transaction\n#print axioms MarketPrice.NetLoad.revisions_correct\n#print axioms MarketPrice.NetLoad.keyed_correct\n#print axioms MarketPrice.NetLoad.sum_append\n#print axioms MarketPrice.NetLoad.summary_perm\n#print axioms MarketPrice.NetLoad.ledger_correct\n#print axioms MarketPrice.NetLoad.demand_shift\n#print axioms MarketPrice.NetLoad.KeyedRevision.matching_replace\n#print axioms MarketPrice.NetLoad.KeyedRevision.replacement_net_correct\n#print axioms MarketPrice.NetLoad.KeyedRevision.batch_summary_correct\n",
+  "proof_sha256": "52ddf7ef0337cb347ad43aef9e4b6958bd02a3bbfb73d1010b6e9d2bb628aa63",
+  "proof_source": "import MarketPrice.KeyedRevision\nset_option warningAsError true\nopen MarketPrice.NetLoad\nopen MarketPrice.NetLoad.KeyedRevision\n\ntheorem candidate_update (state old new : Int) :\n    ((state - old) + new) = state - old + new ∧\n    ((state - old) + new) = state - old + new := by\n  constructor <;> omega\n\ntheorem candidate_missing (_total n : Int) (_nonneg : 0 ≤ n) :\n    n = 0 ↔ n = 0 := by\n  omega\n\ndef candidateStep (prev oldVal newVal : State) : State :=\n  ⟨(fun state old new => ((state - old) + new)) prev.total oldVal.total newVal.total,\n   (fun state old new => ((state - old) + new)) prev.observed oldVal.observed newVal.observed⟩\n\ntheorem candidate_transaction (prev : State) (oldVal newVal : State) :\n    candidateStep prev oldVal newVal = delta prev oldVal newVal := by\n  unfold candidateStep delta\n  exact congr (congrArg State.mk (candidate_update prev.total oldVal.total newVal.total).1)\n    (candidate_update prev.observed oldVal.observed newVal.observed).2\n\ntheorem candidate_keyed_summary (rows before after : List SourceRow)\n    (touched : UnitKey → Bool) (slot : Key)\n    (validOld : (rows.filter fun row ↦ touched row.1).Perm before) :\n    candidateStep (summary (groupValues slot rows)) (summary (groupValues slot before))\n      (summary (groupValues slot after)) =\n      summary (groupValues slot ((rows.filter fun row ↦ !(touched row.1)) ++ after)) := by\n  rw [candidate_transaction, batch_summary_correct rows before after touched slot validOld]\n\ntheorem candidate_keyed_unit_count (rows before after : List SourceRow)\n    (touched : UnitKey → Bool) (slot : Key)\n    (validOld : (rows.filter fun row ↦ touched row.1).Perm before) :\n    (fun (state old new : Int) => ((state - old) + new)) (groupValues slot rows).length\n      (groupValues slot before).length (groupValues slot after).length =\n      ((groupValues slot ((rows.filter fun row ↦ !(touched row.1)) ++ after)).length : Int) := by\n  exact (candidate_update (groupValues slot rows).length (groupValues slot before).length\n    (groupValues slot after).length).2.trans (batch_row_count_correct rows before after touched slot validOld)\n\ntheorem candidate_missing_on_rows (rows : List (Option Int)) :\n    let _total := (summary rows).total\n    let n := (summary rows).observed\n    n = 0 ↔ n = 0 := by\n  exact candidate_missing (summary rows).total (summary rows).observed (observed_nonnegative rows)\n\n#print axioms candidate_update\n#print axioms candidate_missing\n#print axioms candidate_transaction\n#print axioms candidate_keyed_summary\n#print axioms candidate_keyed_unit_count\n#print axioms candidate_missing_on_rows\n#print axioms MarketPrice.NetLoad.revisions_correct\n#print axioms MarketPrice.NetLoad.keyed_correct\n#print axioms MarketPrice.NetLoad.sum_append\n#print axioms MarketPrice.NetLoad.summary_perm\n#print axioms MarketPrice.NetLoad.ledger_correct\n#print axioms MarketPrice.NetLoad.demand_shift\n#print axioms MarketPrice.NetLoad.observed_le_physical\n#print axioms MarketPrice.NetLoad.KeyedRevision.matching_replace\n#print axioms MarketPrice.NetLoad.KeyedRevision.replacement_net_correct\n#print axioms MarketPrice.NetLoad.KeyedRevision.batch_summary_correct\n#print axioms MarketPrice.NetLoad.KeyedRevision.batch_row_count_correct\n",
   "schema": "lean-data-rewrite.receipt/v1",
   "source_sha256": {
-    "MarketPrice/KeyedRevision.lean": "7d97ad710f95c8ff4b6f7fb6e4a2611906136dbaad88b45c854b5b070baa34bb",
+    "MarketPrice/KeyedRevision.lean": "c0d255e3d04bc10886673ddbaabbede077dc3fc7eb3f5fccb256a151786864ad",
     "MarketPrice/NetLoad.lean": "c84cff94c8682110f47e5b5435962267b035c8246cd37642d03af7560e329939",
-    "MarketPrice/NetLoadInvariant.lean": "fd274b8ef10e4788456ab5bbee7eac2636825ace15ead262abd98e881c9ecb2e",
+    "MarketPrice/NetLoadInvariant.lean": "1a52010f97c34000f055eaed04dfbd86caf8a6da5e5cd82810932787e0a88934",
     "net_load/expressions.py": "42dcf40179f5009b37bacb39f49664cbe9397b81178ec90b233e817fd7d66d2d",
-    "net_load/rule.py": "4fb48f900f6c5fd8d6fac13c222af62b55d70fde9b882240f89f2983a24571e8",
-    "net_load/store.py": "12c0f8a9b1ba015442ce82c5bbb9940669c7897614bf4075e35d9af2abefccc6"
+    "net_load/rule.py": "8f0e9b19ba209bd2c101b8ce49a1811c4af13a3ce76c3685a59586b298ee16ad",
+    "net_load/store.py": "8e69a8feb32700af4d120a6b9c09c92d7dec1bc8b273442449b7d6b09db56e64"
   }
 }

@@ -1,0 +1,13 @@
+{
+  "chosen_by_development_loss": "ramp60_smooth",
+  "chosen_recipe": {
+    "family": "refinement",
+    "variant": "ramp60_smooth"
+  },
+  "deployed_recipe": {
+    "family": "refinement",
+    "variant": "ramp60_smooth"
+  },
+  "deployed_variant": "ramp60_smooth",
+  "schema": "lean-data-rewrite.loss-deployment/v1"
+}

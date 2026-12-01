@@ -2,9 +2,12 @@ from itertools import combinations
 import unittest
 
 import numpy as np
+import pandas as pd
 
 from market_price.blend import REGIONS, WEIGHTS
-from net_load.exhaustive import expected_loss, expected_weights
+from market_price.models import squared_loss_weights
+from net_load.exhaustive import expected_course_score, expected_loss, expected_weights
+from net_load.metric_fit import historical_weights
 
 
 class DaySetLossTests(unittest.TestCase):
@@ -14,8 +17,9 @@ class DaySetLossTests(unittest.TestCase):
         weights = np.asarray([float(WEIGHTS[r]) for r in REGIONS])
         for k in range(1,7):
             subsets = [list(ids) for ids in combinations(range(6), k)]
-            plain = np.mean([(errors[ids].sum(axis=0)/energy[ids].sum(axis=0))@weights
-                             for ids in subsets])
+            direct_losses = [(errors[ids].sum(axis=0)/energy[ids].sum(axis=0))@weights
+                             for ids in subsets]
+            plain = np.mean(direct_losses)
             out, total = expected_loss(energy, errors, k, chunk=1)
             self.assertEqual(total, len(subsets))
             self.assertAlmostEqual(out, plain, places=13)
@@ -23,9 +27,17 @@ class DaySetLossTests(unittest.TestCase):
             self.assertEqual(factored_total, total)
             self.assertAlmostEqual(float(np.sum(factored*errors)), plain, places=13)
             self.assertAlmostEqual(float(np.sum(factored*energy)), 1, places=13)
+            scores = 1/(1+np.sqrt(direct_losses))
+            self.assertAlmostEqual(expected_course_score(energy, errors, k, chunk=1), np.mean(scores), places=13)
 
     def test_rejects_zero_energy_subset(self):
         days = np.zeros((3, len(REGIONS)))
         days[0,:] = 1
         with self.assertRaisesRegex(ValueError, "zero price energy"):
             expected_loss(days, np.ones_like(days), 2)
+
+    def test_one_possible_date_set_matches_original_training_weights(self):
+        days = pd.date_range("1997-09-01", periods=12)
+        fit = pd.MultiIndex.from_product([days, REGIONS, range(288)], names=["day", "region", "slot"]).to_frame(index=False)
+        fit["price"] = (fit["slot"]+1) * fit["region"].map({r:i+1 for i, r in enumerate(REGIONS)})
+        np.testing.assert_allclose(historical_weights(fit), squared_loss_weights(fit), rtol=1e-12)

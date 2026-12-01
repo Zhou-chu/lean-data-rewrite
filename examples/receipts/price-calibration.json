@@ -51,7 +51,7 @@
     "MarketPrice/Blend.lean": "6ca2677cab131d9343390db4e4cf2cbb2b746a533b9173f9aa3fcd2147cde72a",
     "market_price/blend.py": "bd70e7111e2e3f37ea74274f2720fdd1868eb46752b0e4d81b218f02983c1d83",
     "market_price/dispatch.py": "23726b884a3a3a4c7a0be1103601dd8ea20150a18813a8bbd90a5895b36eba26",
-    "market_price/models.py": "518bc77366f4c5e9aab299d24dd4ce8a03cf049838770a3092b23dd6dc526173",
+    "market_price/models.py": "e1d0c0727cc46facc0c10299940c415ccbee34efe6cbb68585b4d9436371c695",
     "market_price/rule.py": "88d4a281707f51b31bceee535559199e635842681edbc6f37343953a70ad6eac"
   }
 }

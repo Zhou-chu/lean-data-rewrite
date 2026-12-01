@@ -20,6 +20,13 @@ from .rule import NetLoadFamily
 MAX_MICRO_MW = 10**14
 KEYS = "region, stamp, unit"
 GROUP = "region, stamp"
+STATS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS renewable_stats(
+  region VARCHAR, stamp TIMESTAMP, total HUGEINT NOT NULL, observed HUGEINT NOT NULL,
+  unit_rows HUGEINT NOT NULL CHECK (unit_rows > 0 AND observed BETWEEN 0 AND unit_rows),
+  PRIMARY KEY(region, stamp)
+);
+"""
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS state_version(singleton BOOLEAN PRIMARY KEY CHECK (singleton), version BIGINT NOT NULL);
 INSERT INTO state_version VALUES (true, 0) ON CONFLICT DO NOTHING;
@@ -33,17 +40,14 @@ CREATE TABLE IF NOT EXISTS observations(
   amount BIGINT CHECK (abs(amount::HUGEINT) <= {MAX_MICRO_MW}),
   PRIMARY KEY(region, stamp, unit)
 );
-CREATE TABLE IF NOT EXISTS renewable_stats(
-  region VARCHAR, stamp TIMESTAMP, total HUGEINT NOT NULL, observed HUGEINT NOT NULL CHECK (observed > 0),
-  PRIMARY KEY(region, stamp)
-);
+{STATS_SCHEMA}
 """
 
 FULL = """
-SELECT region, stamp, COALESCE(sum(amount), 0)::HUGEINT AS total, count(amount)::HUGEINT AS observed
+SELECT region, stamp, COALESCE(sum(amount), 0)::HUGEINT AS total,
+       count(amount)::HUGEINT AS observed, count(*)::HUGEINT AS unit_rows
 FROM observations
 GROUP BY region, stamp
-HAVING count(amount) > 0
 """
 
 
@@ -173,7 +177,18 @@ class NetLoadStore:
                 self.reason = None
         self.route = "incremental" if self.candidate is not None else "full"
         self.conn = duckdb.connect(str(path), config={"threads": threads})
-        self.conn.execute(SCHEMA)
+        try:
+            with self._transaction():
+                self.conn.execute(SCHEMA)
+                columns = self.conn.execute("SELECT name FROM pragma_table_info('renewable_stats')").fetchall()
+                if ("unit_rows",) not in columns:
+                    # Only this derived table changed. Preserve input rows and all commit IDs.
+                    self.conn.execute("DROP TABLE renewable_stats")
+                    self.conn.execute(STATS_SCHEMA)
+                    self.conn.execute("INSERT INTO renewable_stats " + FULL)
+        except BaseException:
+            self.conn.close()
+            raise
 
     def __enter__(self):
         return self
@@ -226,16 +241,19 @@ class NetLoadStore:
                                       "old": f"p.{prior}", "new": f"p.{after}"})
         amount = expr(self.candidate.amount, "total", "old_total", "new_total")
         count = expr(self.candidate.coverage, "observed", "old_count", "new_count")
+        units = expr(self.candidate.coverage, "unit_rows", "old_rows", "new_rows")
         return f"""
         WITH p AS (
           SELECT region, stamp,
                  coalesce(sum(old_amount), 0)::HUGEINT AS old_total,
                  coalesce(sum(new_amount), 0)::HUGEINT AS new_total,
                  count(old_amount)::HUGEINT AS old_count,
-                 count(new_amount)::HUGEINT AS new_count
+                 count(new_amount)::HUGEINT AS new_count,
+                 count(*) FILTER (WHERE had_before)::HUGEINT AS old_rows,
+                 count(*) FILTER (WHERE has_after)::HUGEINT AS new_rows
           FROM patch GROUP BY region, stamp
         )
-        SELECT p.region, p.stamp, {amount} AS total, {count} AS observed
+        SELECT p.region, p.stamp, {amount} AS total, {count} AS observed, {units} AS unit_rows
         FROM p LEFT JOIN renewable_stats AS s USING(region, stamp)
         """
 
@@ -246,7 +264,7 @@ class NetLoadStore:
             # Same full reference grouped only over keys touched by the patch.
             source = """
               SELECT p.region, p.stamp, coalesce(sum(o.amount), 0)::HUGEINT AS total,
-                     count(o.amount)::HUGEINT AS observed
+                     count(o.amount)::HUGEINT AS observed, count(o.unit)::HUGEINT AS unit_rows
               FROM (SELECT DISTINCT region, stamp FROM patch) AS p
               LEFT JOIN observations AS o USING(region, stamp)
               GROUP BY p.region, p.stamp
@@ -256,10 +274,10 @@ class NetLoadStore:
             source, cleanup = FULL, "WHEN NOT MATCHED BY SOURCE THEN DELETE"
         self.conn.execute(f"""
           MERGE INTO renewable_stats AS s USING ({source}) AS n USING (region, stamp)
-          WHEN MATCHED AND n.observed = 0 THEN DELETE
-          WHEN MATCHED THEN UPDATE SET total = n.total, observed = n.observed
-          WHEN NOT MATCHED AND n.observed > 0 THEN INSERT (region, stamp, total, observed)
-            VALUES (n.region, n.stamp, n.total, n.observed)
+          WHEN MATCHED AND n.unit_rows = 0 THEN DELETE
+          WHEN MATCHED THEN UPDATE SET total = n.total, observed = n.observed, unit_rows = n.unit_rows
+          WHEN NOT MATCHED AND n.unit_rows > 0 THEN INSERT (region, stamp, total, observed, unit_rows)
+            VALUES (n.region, n.stamp, n.total, n.observed, n.unit_rows)
           {cleanup}
         """)
 
@@ -335,41 +353,36 @@ class NetLoadStore:
             FROM demand_patch p WHERE d.region=p.region AND d.stamp=p.stamp
         """)
 
-    def _read_sql(self, reference=False):
+    def _read_sql(self, reference=False, *, state_values=False):
         # SQL evaluates the accepted predicate against integral state, including the absent group.
         predicate = MISSING[self.candidate.missing][1] if self.candidate and not reference else "observed = 0"
         source = f"({FULL})" if reference else "renewable_stats"
+        state = ", demand, unit_rows" if state_values else ""
         return f"""
             WITH v AS (
                 SELECT d.region, d.stamp, d.amount AS demand,
                        coalesce(s.total, 0::HUGEINT) AS total,
-                       coalesce(s.observed, 0::HUGEINT) AS observed
+                       coalesce(s.observed, 0::HUGEINT) AS observed,
+                       coalesce(s.unit_rows, 0::HUGEINT) AS unit_rows
                 FROM demand AS d LEFT JOIN {source} AS s USING (region, stamp)
             )
             SELECT region, stamp, CASE WHEN {predicate} THEN NULL ELSE total END AS total,
-                   observed, CASE WHEN {predicate} THEN NULL ELSE demand::HUGEINT - total END AS net
+                   observed, CASE WHEN {predicate} THEN NULL ELSE demand::HUGEINT - total END AS net {state}
             FROM v ORDER BY stamp, region
         """
 
-    def read(self, *, reference=False):
-        return self.conn.execute(self._read_sql(reference)).fetchall()
+    def read(self, *, reference=False, state_values=False):
+        return self.conn.execute(self._read_sql(reference, state_values=state_values)).fetchall()
 
     def export_context(self, path, *, state_values=False):
         """Write the current snapshot in the schema consumed by the forecast study."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        extra_fields, extra_joins = "", ""
+        extra_fields = ""
         if state_values:
             extra_fields = """,
-                d.amount::DECIMAL(38,0) AS demand_micro_mw,
-                coalesce(u.unit_rows, 0)::BIGINT AS renewable_unit_rows
-            """
-            extra_joins = """
-                JOIN demand AS d USING (region, stamp)
-                LEFT JOIN (
-                    SELECT region, stamp, count(*) AS unit_rows
-                    FROM observations GROUP BY region, stamp
-                ) AS u USING (region, stamp)
+                s.demand::DECIMAL(38,0) AS demand_micro_mw,
+                s.unit_rows::BIGINT AS renewable_unit_rows
             """
         self.conn.execute(f"""
             COPY (
@@ -377,7 +390,7 @@ class NetLoadStore:
                        s.total::DECIMAL(38,0) AS renewable_micro_mw,
                        s.observed::BIGINT AS renewable_observed,
                        s.net::DECIMAL(38,0) AS net_micro_mw {extra_fields}
-                FROM ({self._read_sql()}) AS s {extra_joins}
+                FROM ({self._read_sql(state_values=state_values)}) AS s
             ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)
         """, [str(path)])
 
@@ -454,6 +467,6 @@ def replay_adapter(candidate):
         store.set_demand([("R1", stamp, 10), ("R1", empty, 10), ("R2", stamp, None)])
         for i, (rows, demands) in enumerate(zip(changes, demand_changes)):
             store.apply(str(i), i, rows, demand_changes=demands)
-            if store.read() != store.read(reference=True):
+            if store.read(state_values=True) != store.read(reference=True, state_values=True):
                 raise ValueError(f"DuckDB adapter differs from recomputation at batch {i}")
     return len(changes) * 3

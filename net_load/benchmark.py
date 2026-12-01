@@ -74,13 +74,14 @@ def run_benchmark(db, start, end, receipt, sizes, repeats=3, threads=4, scratch=
                     begin = perf_counter()
                     stores[name]._apply(batch_id, version, rows, name)
                     samples[size][name].append(perf_counter()-begin)
-                baseline = stores["full"].read(reference=True)
-                if any(store.read() != baseline for store in stores.values()):
+                baseline = stores["full"].read(reference=True, state_values=True)
+                if any(store.read(state_values=True) != baseline for store in stores.values()):
                     raise RuntimeError(f"end-to-end differential check failed at {batch_id}")
     return {
         "source_rows": source_rows, "demand_rows": demand_rows, "threads": threads,
         "window": [start.isoformat(), end.isoformat()], "setup_seconds": bootstrap_seconds,
         "matches_at_every_revision": True,
+        "checks_physical_unit_count": True,
         "transactions_per_route": len(batches),
         "scoped_baseline": "reaggregate from authoritative observations restricted to touched keys",
         "incremental_route": "compiled proof receipt with before/after aggregate",

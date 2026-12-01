@@ -14,7 +14,10 @@
 
 ```sh
 python -m net_load.deployment select runs/train_features.parquet runs/train-net.parquet --reports runs --supply-context runs/train-supply.parquet --out runs/deployment.json
-python -m net_load.deployment predict runs/train_features.parquet runs/train-net.parquet data/test_input_demo.db --train-before 1997-01-15 --selection runs/deployment.json --test-context runs/demo-net.parquet --template data/test_output_demo.csv --out runs/test_output.csv
+python -m net_load append-last-day data/test_input_demo.db --receipt examples/receipts/net-load.json --state-values --out runs/demo-net.parquet
+python -m net_load.deployment predict runs/train_features.parquet runs/train-net.parquet data/test_input_demo.db --train-before 1997-01-15 --selection examples/forecast_selection.json --test-context runs/demo-net.parquet --coherent-context --template data/test_output_demo.csv --out runs/test_output.csv
 ```
 
 若选中的产线方案包含额外的供给特征，预测也需要传入 `--supply-context`。CatBoost 候选使用 `requirements-catboost.txt` 的可选依赖。示例预测只验证给定输入、特征快照和模板顺序。
+
+发布配置使用历史开发胜者和三个确认月的课程损失。三周合成分数按作业定义，将各子集的 `S` 先在所属历史月平均，再按 `0.2/0.3/0.5` 加权。 [历史穷举和三周模拟](exact-day-risk.md)
