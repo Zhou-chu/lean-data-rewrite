@@ -15,6 +15,7 @@
 | `MarketPrice.RegionalLoss.blend_variance_bound` | 两个误差的非负凸混合的平方，不超过对应加权平均的平方误差 | 用相似日与树模型及两种树引擎的等权预测作为候选 | 混合依然可能比最好的单模型差。部署按历史配对课程指标评估 |
 | `MarketPrice.SimplexLoss.eval_eq_direct`、`minimum_dominates_vertices` | 三模型校准的协方差矩与逐行平方损失精确相等。网格最小值在同折上不劣于三个顶点 | 多个月的离线预测保留各折归一化分母，在有理数网格中选共同或区域混合系数 | 混合权重由更早折得到。当前评估月的标签只用于评分 |
 | `MarketPrice.DaySetLoss.split_moments`、`factor_normalized_risk` | 对某个日期集合分别合并分区误差平方和与标签能量，再相除。对所有子集取平均时，每日分区误差可乘一个与预测器无关的合成系数 | 以两半日期的选取数量枚举所有 12 日组合，多个模型共用从历史标签计算的系数。训练也可用同一系数加权过去样本 | 组合覆盖、分母范围、浮点误差和测试日期抽样假设需要独立说明 |
+| `MarketPrice.DaySetLoss.factored_blend_is_quadratic` | 日期子集系数进入比较后，共用混合权重下的目标仍是由残差矩、交叉矩及曲率组成的二次式 | 通过严格早于预测日的若干评估窗，检验按日期子集损失校准的模型混合 | 估计来自历史折，混合的发布收益由守住时间边界的回测评价 |
 | `MarketPrice.SupplyShape.energy_le_total_sq` | 非负容量时，平方和不超过总和的平方。正总和确保比值定义 | 用 SQL 计算预测时供给容量集中度，并验证比值定义域 | 容量出现负值时保留质量特征并将集中度标记缺失。是否喂给模型取决于损失消融 |
 | `MarketPrice.OfferEnvelope.cumulativeSupply_monotone`、`adequate_at_higher_threshold` | 对非负报价电量按价格阈值累加，再按每台机组容量截断。提高价格阈值不会减少累计电量 | 历史投标辅助目标对累积供给曲线做单调性域检查，再求第一个满足净负荷的阈值 | 对照只使用历史报价。忽略跨区输电与机组约束的代理价格仍需做预测消融 |
 

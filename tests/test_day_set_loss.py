@@ -8,6 +8,7 @@ from market_price.blend import REGIONS, WEIGHTS
 from market_price.models import squared_loss_weights
 from net_load.day_risk import expected_course_score, expected_loss, expected_weights
 from net_load.metric_fit import historical_weights
+from net_load.subset_blend import calibration_moments, ratio
 
 
 class DaySetLossTests(unittest.TestCase):
@@ -41,3 +42,11 @@ class DaySetLossTests(unittest.TestCase):
         fit = pd.MultiIndex.from_product([days, REGIONS, range(288)], names=["day", "region", "slot"]).to_frame(index=False)
         fit["price"] = (fit["slot"]+1) * fit["region"].map({r:i+1 for i, r in enumerate(REGIONS)})
         np.testing.assert_allclose(historical_weights(fit), squared_loss_weights(fit), rtol=1e-12)
+
+    def test_subset_calibration_finds_shared_weight_with_known_residual(self):
+        days = pd.date_range("1997-09-01", periods=13)
+        fold = pd.MultiIndex.from_product([days, REGIONS], names=["day", "region"]).to_frame(index=False)
+        y = np.arange(len(fold), dtype=float)+1
+        fold["price"] = y
+        near, far = y-.5, y+1.5
+        self.assertAlmostEqual(ratio([calibration_moments(fold, near, far)]), .25, places=13)

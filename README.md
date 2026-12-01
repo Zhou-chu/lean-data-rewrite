@@ -8,7 +8,7 @@
 | 证明与运行绑定 | Lean 4 核验整数语义、分片合并和目标函数排序。Python 重放数值对照，输出带源码指纹的证明记录 |
 | 数据与预测 | DuckDB 读取 SQLite、聚合分组，LightGBM 和时段均值产生预测。Python 按契约选择汇总路径或逐行扫描 |
 
-[研究综述与架构说明](docs/research.md) · [评分改写实验](docs/experiment.md) · [净负荷增量规则](docs/net-load.md) · [定理与调用点](docs/theorem-catalog.md) · [损失定理进入训练](docs/metric-training.md)
+[工程报告与复用证据](docs/engineering-report.md) · [研究综述](docs/research.md) · [净负荷增量规则](docs/net-load.md) · [定理与调用点](docs/theorem-catalog.md) · [损失定理进入训练](docs/metric-training.md)
 
 ## 运行证明闭环
 

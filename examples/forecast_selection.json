@@ -1,13 +1,13 @@
 {
-  "chosen_by_development_loss": "subset_loss_exact",
+  "chosen_by_development_loss": "proxyless_clip",
   "chosen_recipe": {
-    "family": "metric_fit",
-    "variant": "subset_loss_exact"
+    "family": "target_clip",
+    "variant": "proxyless_clip"
   },
   "deployed_recipe": {
-    "family": "metric_fit",
-    "variant": "subset_loss_exact"
+    "family": "target_clip",
+    "variant": "proxyless_clip"
   },
-  "deployed_variant": "subset_loss_exact",
+  "deployed_variant": "proxyless_clip",
   "schema": "lean-data-rewrite.loss-deployment/v1"
 }

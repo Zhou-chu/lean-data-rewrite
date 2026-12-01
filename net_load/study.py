@@ -38,8 +38,8 @@ def _frame(features, context):
     return joined.sort_values(["time", "region"], ignore_index=True)
 
 
-def _held(frame, date, *, sample_days=12):
-    end = date + pd.Timedelta(days=28)
+def _held(frame, date, *, sample_days=12, span_days=28):
+    end = date + pd.Timedelta(days=span_days)
     window = frame[frame["day"].ge(date) & frame["day"].lt(end)]
     eligible = window.groupby(["day", "region"], sort=True)["slot"].nunique().unstack()
     eligible = eligible.reindex(columns=REGIONS).eq(288).all(axis=1)

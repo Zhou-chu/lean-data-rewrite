@@ -74,13 +74,18 @@ def _attach(training, offers):
     return train.drop(columns=OFFER_COLUMNS)
 
 
+def clipped_targets(fit, cutoff):
+    actual = fit["price"]
+    groups = actual.groupby(fit["region"])
+    return actual.clip(groups.transform("quantile", q=cutoff),
+                       groups.transform("quantile", q=1-cutoff))
+
+
 def _targets(fit, name):
     actual = fit["price"]
     strength = AUXILIARY[name]
     if name == "proxyless_clip":
-        lo = actual.groupby(fit["region"]).transform("quantile", q=.005)
-        hi = actual.groupby(fit["region"]).transform("quantile", q=.995)
-        comparator = actual.clip(lo,hi)
+        comparator = clipped_targets(fit, .005)
     else:
         matched = actual - fit["offer_proxy"]
         bias = matched.groupby(fit["region"]).transform("median")

@@ -100,8 +100,37 @@ theorem factor_normalized_risk (days : List Nat) (error : Nat → Rat) (samples 
   | nil => rfl
   | cons sample rest ih => simp [directSampleRisk, summedRisk, sample_coefficient_correct, ih]
 
+structure BlendResidual where
+  coefficient : Rat
+  residual : Rat
+  gap : Rat
+
+def blendRisk (alpha : Rat) : List BlendResidual → Rat
+  | [] => 0
+  | cell :: rest =>
+    cell.coefficient * (cell.residual - alpha*cell.gap) * (cell.residual - alpha*cell.gap) +
+      blendRisk alpha rest
+
+def energyTerm (cell : BlendResidual) : Rat := cell.coefficient*cell.residual*cell.residual
+def crossTerm (cell : BlendResidual) : Rat := cell.coefficient*cell.residual*cell.gap
+def curveTerm (cell : BlendResidual) : Rat := cell.coefficient*cell.gap*cell.gap
+
+/-- After the finite-sample factorization, pooled forecast calibration still has
+    a quadratic objective, with the same energy, cross and curvature moments. -/
+theorem factored_blend_is_quadratic (rows : List BlendResidual) (alpha : Rat) :
+    blendRisk alpha rows = (rows.map energyTerm).sum - 2*alpha*(rows.map crossTerm).sum +
+      alpha*alpha*(rows.map curveTerm).sum := by
+  induction rows with
+  | nil =>
+    simp only [blendRisk, List.map_nil, List.sum_nil]
+    grind
+  | cons cell rest ih =>
+    simp only [blendRisk, List.map_cons, List.sum_cons, ih, energyTerm, crossTerm, curveTerm]
+    grind
+
 #print axioms split_moments
 #print axioms factor_subset_risk
 #print axioms factor_normalized_risk
+#print axioms factored_blend_is_quadratic
 
 end MarketPrice.DaySetLoss
